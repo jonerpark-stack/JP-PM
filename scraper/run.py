@@ -249,11 +249,12 @@ def hold(px, asof, us=False):
             "trend_w": "고점·저점 하락" if w[ci][2] < w[ci-1][2] and w[ci][3] < w[ci-1][3] else "고점·저점 상승" if w[ci][2] > w[ci-1][2] and w[ci][3] > w[ci-1][3] else "혼조",
             "m20": round(sum(b[4] for b in d[-20:]) / 20, 2), "m60": round(sum(b[4] for b in d[-60:]) / 60, 2), "s": series(px, asof=asof)}
 
-def yahoo(t):
+def yahoo(t, tz="America/New_York"):
+    """Yahoo 일봉. 날짜는 tz 기준(주식 = 뉴욕 현지일, 환율 KRW=X = UTC 날짜: 일봉 시각이 런던 0시라 뉴욕 기준이면 하루 앞당겨짐)"""
     u = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t, safe='=')}?range=2y&interval=1d"
     with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (JP SCREENING personal dashboard)"}), timeout=30) as r:
         j = json.loads(r.read())
-    res = j["chart"]["result"][0]; q = res["indicators"]["quote"][0]; ET = ZoneInfo("America/New_York")
+    res = j["chart"]["result"][0]; q = res["indicators"]["quote"][0]; ET = ZoneInfo(tz)
     rows = []
     for i, ts in enumerate(res["timestamp"]):
         o, h, l, c, v = (q[k][i] for k in ("open", "high", "low", "close", "volume"))
@@ -430,10 +431,10 @@ BENCH = os.path.join(DOCS, "bench.json")
 try: bench_old = json.load(open(BENCH, encoding="utf-8"))
 except Exception: bench_old = {}
 bench = {"asof": ASOF, "at": NOW.isoformat(timespec="minutes"), "kospi": kr["ihist"]["KOSPI"], "kosdaq": kr["ihist"]["KOSDAQ"]}
-for key, t in (("spx", "^GSPC"), ("usdkrw", "KRW=X")):
+for key, t, tz in (("spx", "^GSPC", "America/New_York"), ("usdkrw", "KRW=X", "UTC")):
     try:
         if os.environ.get("NO_NET"): raise RuntimeError("NO_NET")
-        bench[key] = [[b[0], b[4]] for b in yahoo(t)["d"]][-520:]
+        bench[key] = [[b[0], b[4]] for b in yahoo(t, tz)["d"]][-520:]
     except Exception as e:
         bench[key] = bench_old.get(key, []); errs.append(f"{t}: {e}")
 try:

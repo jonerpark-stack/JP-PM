@@ -951,7 +951,7 @@ function renderSize() {
     <label>보유·매수 수량(주)<input data-z="q" inputmode="numeric" value="${v("q")}"></label>
     <div class="two"><label>Loss Cut(${cur})<input data-z="sl" inputmode="decimal" value="${v("sl")}"></label><label>목표가(${cur})<input data-z="tp" inputmode="decimal" value="${v("tp")}"></label></div>
     <div class="two"><label>허용 위험(총자산 %)<input data-z="ra" inputmode="decimal" value="${v("ra")}"></label>${SZ.us ? `<label>환율(원/$)<input data-z="fx" inputmode="decimal" value="${v("fx")}"></label>` : "<span></span>"}</div>
-   </div><div id="szout"></div></div>`;
+   </div>${SZ.sel !== "custom" ? `<div class="btns"><button class="btn p" id="szsave">이 손절가·목표가를 내 계획으로 저장</button></div><div class="cc" id="szmsg">손절가 → 내 손절 · 목표가 → 내 TP2 · TP1은 그대로 · 종목별 상세·Trading Plan 표·Risk Dashboard에 바로 반영</div>` : ""}<div id="szout"></div></div>`;
   szOut();
 }
 function szOut() {
@@ -976,6 +976,14 @@ $("#sizebox").addEventListener("input", e => {
 });
 $("#sizebox").addEventListener("click", e => {
   const b = e.target.closest("[data-sz]"); if (b) { szFill(b.dataset.sz); renderSize(); return; }
+  if (e.target.closest("#szsave")) {
+    const r = PFX && PFX.rows.find(z => z.c === SZ.sel && !z.h.err); if (!r) return;
+    if (SZ.sl != null && SZ.p != null && SZ.sl >= SZ.p && !(SZ.sl < (SZ.tp ?? Infinity))) { $("#szmsg").textContent = "손절가가 목표가보다 낮아야 함"; return; }
+    const old = planOf(r) || {}, e2 = effPlan(r);
+    planSave(r, {sl: SZ.sl ?? old.sl ?? null, tp1: old.tp1 ?? (e2.src.tp1 === "AI" ? null : e2.tp1), tp2: SZ.tp ?? old.tp2 ?? null}, "Position Sizing에서 저장");
+    renderPlanTable(); renderRisk(); if (PFX.pick) PFX.pick(store.get("jps_h", r.c) === r.c ? r.c : store.get("jps_h", r.c));
+    $("#szmsg").innerHTML = `<b class="a">저장됨</b> · 손절 ${f(SZ.sl, r.us ? 2 : 0)} · TP2 ${f(SZ.tp, r.us ? 2 : 0)} · 수정 이력에 남음`; return;
+  }
   const m = e.target.closest("[data-szm]"); if (m) { SZ.us = m.dataset.szm === "1"; if (SZ.us && !SZ.fx) SZ.fx = PFX && PFX.fx; renderSize(); }
 });
 const holdLevels = r => {

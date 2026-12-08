@@ -45,6 +45,8 @@ main{padding:0 16px calc(48px + env(safe-area-inset-bottom));max-width:760px;mar
 .note b{color:var(--amber)}
 .sec{margin:22px 0 0;padding:8px 10px;font:800 14px var(--mono);color:var(--amber);background:#1a2238;border-left:3px solid var(--amber);border-radius:0 4px 4px 0;display:flex;justify-content:space-between;gap:8px}
 .sec small{font:600 11px var(--mono);color:#a08a64;align-self:center}
+main .sec{cursor:pointer;user-select:none}main .sec::before{content:"▾";margin-right:6px;color:var(--amber);display:inline-block;transition:transform .15s}main .sec.shut::before{transform:rotate(-90deg)}
+main .sec{justify-content:flex-start}main .sec small{margin-left:auto}.folded{display:none!important}
 .huse{font-size:12.5px;color:#b5c0cf;margin-top:6px;line-height:1.55}
 .huse b{color:var(--blue);margin-right:8px;font-weight:800}.huse b.o{color:var(--orange)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -454,6 +456,19 @@ function show(t, dir) {
 }
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => show(b.dataset.t, TABS.indexOf(b.dataset.t) - TABS.indexOf(curTab))));
 show("pf");   // 열 때는 항상 포트폴리오부터
+
+/* 접었다 폈다 (JP INVESTMENT처럼): 섹션 제목을 누르면 다음 제목 전까지 접힘 · 상태는 이 기기에 기억 */
+{
+  const key = el => (el.closest("section") || {}).id + ":" + (el.firstChild ? el.firstChild.textContent : "").replace(/[—\s]/g, "");
+  const apply = el => { const shut = !!(store.get("jps_fold", {})[key(el)]); el.classList.toggle("shut", shut);
+    for (let n = el.nextElementSibling; n && !n.classList.contains("sec"); n = n.nextElementSibling) n.classList.toggle("folded", shut); };
+  const all = () => document.querySelectorAll("main .sec").forEach(apply);
+  document.querySelector("main").addEventListener("click", e => {
+    const el = e.target.closest(".sec"); if (!el || e.target.closest("button,a,input")) return;
+    const st = store.get("jps_fold", {}), k = key(el); if (st[k]) delete st[k]; else st[k] = 1; store.set("jps_fold", st); apply(el);
+  });
+  let tm = 0; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(all, 30); }).observe(document.querySelector("main"), {childList: true, subtree: true}); all();
+}
 /* 좌우로 밀어 탭 이동 (JP INVESTMENT와 같은 기준: 가로 70px 이상, 세로 흔들림 가로의 60% 이하, 0.6초 안) */
 {
   let sx = 0, sy = 0, st = 0;

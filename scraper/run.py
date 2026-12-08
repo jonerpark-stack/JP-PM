@@ -5,7 +5,7 @@
 - 미국 보유종목: Yahoo 일봉 / 환율: my-market docs/rates.json / 공매도: my-market docs/squeeze.json
 명세에 수치가 없는 값은 PROP(제안값)에 모아 화면에 '제안'으로 표시
 """
-import json, os, sys, math, time, datetime as dt, urllib.request
+import json, os, sys, math, time, datetime as dt, urllib.request, urllib.parse
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
@@ -250,7 +250,7 @@ def hold(px, asof, us=False):
             "m20": round(sum(b[4] for b in d[-20:]) / 20, 2), "m60": round(sum(b[4] for b in d[-60:]) / 60, 2), "s": series(px, asof=asof)}
 
 def yahoo(t):
-    u = f"https://query1.finance.yahoo.com/v8/finance/chart/{t}?range=2y&interval=1d"
+    u = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t, safe='=')}?range=2y&interval=1d"
     with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (JP SCREENING personal dashboard)"}), timeout=30) as r:
         j = json.loads(r.read())
     res = j["chart"]["result"][0]; q = res["indicators"]["quote"][0]; ET = ZoneInfo("America/New_York")
@@ -405,7 +405,7 @@ try: sq = J(os.path.join(MM, "docs/squeeze.json")); sqr = {r["t"]: r for r in sq
 except Exception: sq, sqr = {}, {}
 try: usm = J(os.path.join(MM, "docs/usmap.json"))["stocks"]
 except Exception: usm = []
-us_name = {x[0]: x[1] for x in usm}
+us_name = {x[0]: x[1] for x in usm}; us_sec = {x[0]: x[3] for x in usm}
 us_list = list(dict.fromkeys(CFG["hold_us"] + [x[0] for x in sorted(usm, key=lambda x: -(x[2] or 0))[:CFG.get("us_top", 100)]]))
 os.makedirs(os.path.join(DOCS, "us"), exist_ok=True)
 us_idx = []
@@ -418,11 +418,47 @@ for t in ([] if os.environ.get("NO_NET") else us_list):
         out = {"n": us_name.get(t, t), "d": px["d"][-260:], "w": [b for b in wk if b[0] < px["d"][-260:][0][0]][-60:],
                "short": ({k: r.get(k) for k in ("si", "si_prev", "sichg", "dtc", "svr")} | {"si_date": sq.get("si_date"), "regsho_date": sq.get("regsho_date")}) if r else None}
         json.dump(out, open(os.path.join(DOCS, "us", t + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-        us_idx.append([t, us_name.get(t, t)])
+        us_idx.append([t, us_name.get(t, t), us_sec.get(t, "")])
     except Exception as e: errs.append(f"{t}: {e}")
     time.sleep(0.25)
 json.dump(us_idx, open(os.path.join(DOCS, "us", "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(f"[US] 미국 일봉 {len(us_idx)}/{len(us_list)}")
+
+# ---------------- 벤치마크 (포트폴리오 비교·베타·상관용) ----------------
+# KOSPI·KOSDAQ = JP INVESTMENT 지수 이력(네이버) · S&P 500·원/달러 = Yahoo 일봉 종가(현지 날짜) · 무위험 금리 대용 = 국고채 3년
+BENCH = os.path.join(DOCS, "bench.json")
+try: bench_old = json.load(open(BENCH, encoding="utf-8"))
+except Exception: bench_old = {}
+bench = {"asof": ASOF, "at": NOW.isoformat(timespec="minutes"), "kospi": kr["ihist"]["KOSPI"], "kosdaq": kr["ihist"]["KOSDAQ"]}
+for key, t in (("spx", "^GSPC"), ("usdkrw", "KRW=X")):
+    try:
+        if os.environ.get("NO_NET"): raise RuntimeError("NO_NET")
+        bench[key] = [[b[0], b[4]] for b in yahoo(t)["d"]][-520:]
+    except Exception as e:
+        bench[key] = bench_old.get(key, []); errs.append(f"{t}: {e}")
+try:
+    rt = {i["code"]: i for i in J(os.path.join(MM, "docs/rates.json"))["items"]}
+    bench["rf"] = {"kr3y": rt["KR3YT=RR"]["price"], "us3m": None, "at": rt["KR3YT=RR"].get("at")}
+except Exception as e: bench["rf"] = bench_old.get("rf"); errs.append(f"금리: {e}")
+json.dump(bench, open(BENCH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(f"[BENCH] KOSPI {len(bench['kospi'])} · S&P500 {len(bench['spx'])} · 원/달러 {len(bench['usdkrw'])}")
+
+# ---------------- 종목별 단계 이력 (관심종목 등급 변화 추적: 0~5단계, 3=B 4=A 5=S, - = 판정 안 함) ----------------
+SH = os.path.join(DOCS, "stage_hist.json")
+try: sh = json.load(open(SH, encoding="utf-8"))
+except Exception: sh = {"d": [], "c": {}}
+if ASOF not in sh["d"]:
+    sh["d"].append(ASOF); sh["c"] = {c: v + "-" for c, v in sh["c"].items()}
+k = sh["d"].index(ASOF); n = len(sh["d"])
+today = {r["c"]: str(r["st"]) for r in ALL}
+for c in set(sh["c"]) | set(today):
+    v = sh["c"].get(c, "-" * n).ljust(n, "-"); sh["c"][c] = v[:k] + today.get(c, "-") + v[k + 1:]
+KEEP_D = 120
+if n > KEEP_D: sh["d"] = sh["d"][-KEEP_D:]; sh["c"] = {c: v[-KEEP_D:] for c, v in sh["c"].items()}
+sh["c"] = {c: v for c, v in sh["c"].items() if v.strip("-")}
+sh["at"] = NOW.isoformat(timespec="minutes")
+json.dump(sh, open(SH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(f"[STAGE] 단계 이력 {len(sh['d'])}일 · {len(sh['c'])}종목")
 
 # ---------------- 신호 기록·성과 ----------------
 LOG = os.path.join(DOCS, "log.json")

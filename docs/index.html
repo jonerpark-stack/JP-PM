@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>JP SCREENING</title>
-<meta name="claude:search" content="국내 주식 1~2주 스윙 스크리너와 보유종목 매도 전략 대시보드. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 검정 바탕 앰버 글씨의 터미널형 모바일 화면.">
+<title>JP PM</title>
+<meta name="claude:search" content="국내 주식 1~2주 스윙 스크리너, 보유종목 매도 전략, 관심 종목·장기 스크리너를 한곳에서 보는 대시보드. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 검정 바탕 앰버 글씨의 터미널형 모바일 화면.">
 <meta name="theme-color" content="#0a0a0a">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="JP SCREENING">
+<meta name="apple-mobile-web-app-title" content="JP PM">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -69,10 +69,11 @@ td.n,th.n{text-align:right;white-space:nowrap}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <header>
-  <div class="top"><h1>JP SCREENING</h1><div class="meta" id="hmeta">불러오는 중</div></div>
+  <div class="top"><h1>JP PM</h1><div class="meta" id="hmeta">불러오는 중</div></div>
   <nav class="tabs" role="tablist">
     <button class="tab on" data-t="scr" role="tab">스크리닝</button>
     <button class="tab" data-t="inv" role="tab">보유종목</button>
+    <button class="tab" data-t="wat" role="tab">관심종목</button>
     <button class="tab" data-t="log" role="tab">성과</button>
     <button class="tab" data-t="rule" role="tab">기준</button>
   </nav>
@@ -170,6 +171,36 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <p class="cc" style="margin-top:14px">보유 수량·평단·예수금은 이 기기 브라우저에만 저장 · 저장소에 올라가지 않음 · 보유 종목 목록 변경은 config.json</p>
 </section>
 
+
+<style>
+.wrow{border-bottom:1px solid var(--line)}
+.wh{display:flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer}
+.wh .nm{flex:1;min-width:0}
+.wh .nm b{font-size:15px}
+.wret{font:11px var(--mono);text-align:right;line-height:1.3;white-space:nowrap}
+.rb{flex:none;width:36px;height:36px;border:1px solid #333;border-radius:50%;background:none;color:var(--sub);font-size:13px}
+.wbody{padding:0 0 12px 10px;border-left:2px solid var(--amber);margin-bottom:8px}
+.wbody a{color:var(--ink);text-decoration:none}
+.lnk{display:block;font-size:12.5px;padding:4px 0}
+.badge2{font:700 10.5px var(--mono);border-radius:3px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.srow{padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.srow .t{display:flex;gap:8px;align-items:center}
+details.fd>summary{list-style:none;cursor:pointer;font:700 13px var(--mono);color:var(--amber);padding:10px 0}
+details.fd>summary::-webkit-details-marker{display:none}
+</style>
+<section id="v-wat" class="hidden">
+  <div class="sec">— 관심 종목 <small id="wcount"></small></div>
+  <div class="huse"><b>어떻게 쓰나</b>추가할 칸을 고르고 종목명·코드 입력 · 종목을 누르면 차트·스크리닝 단계·공시·리포트</div>
+  <div class="chips" id="wtgt"></div>
+  <div class="srch"><input id="wq" placeholder="종목명 · 코드로 추가" autocomplete="off" inputmode="search"><div class="sug" id="wsug"></div></div>
+  <div id="wlist"><div class="empty">불러오는 중</div></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="wexp">목록 복사</button><button class="btn" id="wimp">목록 붙여넣기</button></div>
+  <p class="cc" style="margin-top:6px">관심 종목은 이 기기 브라우저에 저장 · JP INVESTMENT와 같은 저장 공간을 써서 같은 브라우저면 그대로 이어짐 · 홈 화면 앱끼리 목록이 안 보이면 'JP INVESTMENT → 관심 종목 복사' 후 여기서 붙여넣기</p>
+  <div class="sec">— 장기 스크리너 <small id="lsmeta"></small></div>
+  <div class="huse"><b>어떻게 읽나</b>실적 관문(영업이익 3분기 연속 증가·흑자 전환) + 주봉 RSI(14)가 시그널(9주 평균)을 최근 2주 안에 상향 돌파 · 장기 아이디어용 · 누르면 관심 종목(장기)에 추가</div>
+  <div class="huse"><b class="o">갱신</b>JP INVESTMENT가 10분마다 수집 · 가격은 하루 1회</div>
+  <div id="lscr"><div class="empty">불러오는 중</div></div>
+</section>
 <section id="v-log" class="hidden">
   <div class="sec">— 등급별 성과</div>
   <div class="huse"><b>어떻게 읽나</b>후보에 오른 날 종가에 샀다고 가정 · 10거래일 안에 TP1과 손절 중 먼저 닿은 쪽 · 5·10일 뒤 종가 수익률 · 수수료 미반영</div>
@@ -250,7 +281,7 @@ const store = {get(k, d) { try { const v = localStorage.getItem(k); return v == 
 let D = null, ALL = null;
 
 /* ---------- 탭 ---------- */
-const TABS = ["scr", "inv", "log", "rule"];
+const TABS = ["scr", "inv", "wat", "log", "rule"];
 function show(t) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.t === t));
   TABS.forEach(k => $("#v-" + k).classList.toggle("hidden", k !== t));
@@ -573,10 +604,155 @@ async function renderLog() {
   $("#lrows").innerHTML = recent.length ? `<table><tr><th>날짜</th><th>종목</th><th>등급</th><th class="n">5일</th><th class="n">10일</th><th>결과</th></tr>${recent.map(r => `<tr><td class="n">${md(r.d)}</td><td>${esc(r.n)}</td><td>${r.g}</td><td class="n ${cl(r.r5)}">${pc(r.r5)}</td><td class="n ${cl(r.r10)}">${pc(r.r10)}</td><td>${r.hit ? `<span class="${r.hit === "TP1" ? "u" : r.hit === "손절" ? "d" : "s"}">${r.hit}</span>` : `<span class="s">${r.days || 0}일째</span>`}</td></tr>`).join("")}</table>` : `<div class="empty">아직 기록 없음</div>`;
 }
 
+
+/* ---------- 관심종목 · 장기 스크리너 (JP INVESTMENT 데이터를 같은 주소에서 읽음) ---------- */
+const MM = "../my-market/";
+const getMM = async f => { const r = await fetch(MM + f + "?t=" + Date.now(), {cache: "no-store"}); if (!r.ok) throw new Error(f + " " + r.status); return r.json(); };
+let KRM = null, DART = null, RPS = null, SCRM = null, SCAM = null, SLGM = null, wOpen = null, wq = "";
+let W = store.get("watch", []), WC = store.get("watchCat", {}), WM = store.get("watchMeta", {}), WA = new Set(store.get("watchAuto", []));
+let wTgt = store.get("jps_wt", "s");
+const catOf = c => WC[c] || "l";
+const saveW = () => { store.set("watch", W); store.set("watchCat", WC); store.set("watchMeta", WM); store.set("watchAuto", [...WA]); };
+const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const stOf = c => KRM && KRM._m[c];
+const mvTxt = v => v >= 10000 ? (v / 10000).toFixed(1) + "조" : f(v) + "억";
+function rsiJ(cl, n = 14) {
+  const out = Array(cl.length).fill(null); if (cl.length < n + 1) return out; let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const ch = cl[i] - cl[i - 1]; g += Math.max(ch, 0); l += Math.max(-ch, 0); }
+  g /= n; l /= n; out[n] = l ? 100 - 100 / (1 + g / l) : 100;
+  for (let i = n + 1; i < cl.length; i++) { const ch = cl[i] - cl[i - 1]; g = (g * (n - 1) + Math.max(ch, 0)) / n; l = (l * (n - 1) + Math.max(-ch, 0)) / n; out[i] = l ? 100 - 100 / (1 + g / l) : 100; }
+  return out;
+}
+const smaJ = (xs, n) => xs.map((v, i) => i < n - 1 || xs.slice(i - n + 1, i + 1).some(z => z == null) ? null : xs.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+const dOf = s => new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+const monOf = s => { const d = dOf(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+function seriesJ(px) {
+  const d = (px.d || []).map(b => b.slice()), w = (px.w || []).map(b => b.slice());
+  for (const b of d) {   // 주봉 마지막 칸이 일봉보다 늦게 갱신된 경우 일봉으로 이어 붙임
+    const L = w[w.length - 1]; if (L && b[0] <= L[0]) continue;
+    if (L && monOf(b[0]) === monOf(L[0])) { L[0] = b[0]; L[2] = Math.max(L[2], b[2]); L[3] = Math.min(L[3], b[3]); L[4] = b[4]; L[5] += b[5]; }
+    else w.push(b.slice());
+  }
+  const dr = rsiJ(d.map(b => b[4])), ds = smaJ(dr, 6), wr = rsiJ(w.map(b => b[4])), ws = smaJ(wr, 9), rd = v => v == null ? null : Math.round(v * 10) / 10;
+  const lastD = d.length ? d[d.length - 1][0] : null;
+  const wprov = !!(lastD && w.length && monOf(w[w.length - 1][0]) === monOf(lastD) && dOf(lastD).getDay() < 5 && dOf(lastD).getDay() > 0 && dOf(lastD).getDay() !== 5);
+  return {d: d.slice(-90), w: w.slice(-52), dr: dr.slice(-90).map(rd), ds: ds.slice(-90).map(rd), wr: wr.slice(-52).map(rd), ws: ws.slice(-52).map(rd), wprov};
+}
+function rpOf(name) {
+  if (!RPS) return [];
+  return (RPS.items || []).filter(x => (x.text || "").split("\n")[0].includes(name)).map(x => {
+    const t = (x.text || "").split("\n"), ti = (t.find(z => z.startsWith("제목:")) || "").replace("제목:", "").trim(), by = (t.find(z => z.startsWith("작성자:")) || "").replace("작성자:", "").trim();
+    return {title: ti || x.file, by, date: (x.date || "").slice(5, 10).replace("-", "/"), url: x.url};
+  });
+}
+function wRet(c, y) {
+  const m = WM[c]; if (!m) return "";
+  if (!m.p || !y[6]) return `<span class="wret s">${m.d.slice(5).replace("-", "/")}~<br>오늘부터</span>`;
+  const r = (y[6] / m.p - 1) * 100, days = Math.round((new Date(todayIso()) - new Date(m.d)) / 864e5);
+  return `<span class="wret"><span class="s">${m.d.slice(5).replace("-", "/")}~ ${days}일</span><br><b class="${cl(r)}" style="font-size:13px">${pc(r)}</b></span>`;
+}
+function wDetail(c, y) {
+  const m = WM[c], ds = DART ? DART.items.filter(x => x.code === c) : [], rs = rpOf(y[1]);
+  const a = ALL && ALL.find(z => z.c === c), sca = SCAM && (SCAM.rows || {})[c];
+  const stage = a ? `<div class="huse"><b>스크리닝 ${a.st}/5단계</b>${esc(a.why)}</div>` : `<div class="huse"><b>스크리닝</b>${ALL ? "시총 1,000억 미만이라 대상 아님" : "불러오는 중"}</div>`;
+  const lsc = sca ? `<div class="huse"><b>장기 스크리너</b>주봉 RSI ${r1(sca.rsi)} · 시그널(9) ${r1(sca.sig)}${sca.cross ? ` · 시그널 상향 돌파(${sca.cross === 1 ? "이번 주" : "지난주"})` : sca.near ? " · 돌파 임박" : sca.rsi > sca.sig ? " · 시그널 위" : " · 시그널 아래"} · ${sca.fund ? esc(sca.fund_t) : "실적 관문 미통과"}${sca.div ? " · 주봉 상승 다이버전스" : ""}${[...(sca.cd || []).map(n => "주봉 " + n), ...(sca.dd || []).map(n => "일봉 " + n)].length ? " · ⚠ " + esc([...(sca.cd || []).map(n => "주봉 " + n), ...(sca.dd || []).map(n => "일봉 " + n)].join("·")) : ""}</div>` : "";
+  return `<div class="wbody">${m && m.p && y[6] ? `<div class="cc" style="margin-top:2px">${m.d} 추가 · ${f(m.p)}원 → 현재 ${f(y[6])}원</div>` : ""}
+    ${stage}${lsc}
+    ${chartBlock("wfig-" + c, {wprov: false}, "")}
+    <div class="sec">— 공시 ${ds.length}</div>${ds.slice(0, 6).map(x => `<a class="lnk" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(x.rno)}" target="_blank" rel="noopener">${md(x.dt)} ${esc(x.nm)}</a>`).join("") || `<div class="cc">최근 공시 없음${DART ? "" : " · 불러오는 중"}</div>`}
+    <div class="sec">— 리포트 ${rs.length}</div>${rs.slice(0, 5).map(x => `<a class="lnk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.date)} ${esc(x.title)} <span class="s">${esc(x.by)}</span></a>`).join("") || `<div class="cc">관련 리포트 없음${RPS ? "" : " · 불러오는 중"}</div>`}
+    <a class="lnk s" href="https://m.stock.naver.com/domestic/stock/${c}" target="_blank" rel="noopener">네이버 종목 화면 ›</a></div>`;
+}
+async function wChart(c) {
+  const id = "wfig-" + c, box = document.getElementById(id); if (!box) return;
+  try {
+    const r = await fetch(MM + "px/" + c + ".json", {cache: "no-store"}); if (!r.ok) throw new Error("차트 데이터 없음(시총 1,000억 미만 또는 수집 전)");
+    const s = seriesJ(await r.json()); bindChart(id, s, []);
+  } catch (e) { box.outerHTML = `<div class="miss"><b>차트</b> ${esc(e.message)}</div>`; document.querySelectorAll(`[data-chart="${id}"]`).forEach(z => z.remove()); }
+}
+function renderWatch() {
+  $("#wtgt").innerHTML = [["s", "스윙에 추가"], ["l", "장기에 추가"]].map(([v, t]) => `<button class="chip${wTgt === v ? " on" : ""}" data-wt="${v}">${t}</button>`).join("");
+  if (!KRM) return;
+  const W2 = W.filter(c => stOf(c));
+  const sec = (cat, t, note) => { const cs = W2.filter(c => catOf(c) === cat);
+    return `<div class="rpsub" style="margin:14px 0 2px;font:800 13px var(--mono);color:var(--amber)">${t} <span class="cc">${cs.length}종목 · ${note}</span></div>` + (cs.map(c => {
+      const y = stOf(c), nd = DART ? DART.items.filter(x => x.code === c).length : 0, nr = RPS ? rpOf(y[1]).length : 0, open = wOpen === c;
+      return `<div class="wrow"><div class="wh" data-wo="${c}"><div class="nm"><b>${esc(y[1])}</b>${WA.has(c) ? '<span class="badge2" style="border:1px solid #333;color:var(--sub)">자동 추가됐던 종목</span>' : ""}
+        <div class="cc">${c} · ${esc(y[5] || "")} · 시총 ${mvTxt(y[3])}${nd ? ` · <span class="a">공시 ${nd}</span>` : ""}${nr ? ` · <span class="a">리포트 ${nr}</span>` : ""}</div></div>
+        ${wRet(c, y)}<b class="n ${cl(y[2])}" style="font-size:13px;white-space:nowrap">${pc(y[2], 2)}</b>
+        <button class="rb" data-wc="${c}" aria-label="스윙·장기 바꾸기">⇄</button><button class="rb" data-wd="${c}" aria-label="삭제">✕</button></div>${open ? wDetail(c, y) : ""}</div>`; }).join("") || `<div class="cc" style="padding:6px 0">없음</div>`); };
+  $("#wlist").innerHTML = sec("s", "스윙 (1~2주)", "직접 추가한 종목") + sec("l", "장기보유", "직접 추가한 종목");
+  $("#wcount").textContent = `${W2.length}종목`;
+  if (wOpen) wChart(wOpen);
+}
+function wAdd(c, cat) {
+  const y = stOf(c); if (!y) return;
+  if (!W.includes(c)) WM[c] = {d: todayIso(), p: y[6] || null};
+  WC[c] = cat; W = W.filter(x => x !== c); W.push(c); WA.delete(c); saveW();
+}
+$("#wtgt").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) { wTgt = b.dataset.wt; store.set("jps_wt", wTgt); renderWatch(); } });
+$("#wq").addEventListener("input", e => {
+  wq = e.target.value.trim().toLowerCase(); if (!wq || !KRM) { $("#wsug").innerHTML = ""; return; }
+  $("#wsug").innerHTML = (KRM.stocks || []).filter(y => y[1].toLowerCase().includes(wq) || y[0].includes(wq)).slice(0, 6).map(y => `<button data-wa="${y[0]}"><span>${esc(y[1])} <span class="cc">${y[0]}</span></span><span class="a cc">${wTgt === "s" ? "스윙" : "장기"}에 추가 +</span></button>`).join("") || `<div class="cc" style="padding:8px">못 찾음</div>`;
+});
+$("#wsug").addEventListener("click", e => { const b = e.target.closest("[data-wa]"); if (!b) return; wAdd(b.dataset.wa, wTgt); $("#wq").value = ""; $("#wsug").innerHTML = ""; wOpen = b.dataset.wa; renderWatch(); });
+$("#wlist").addEventListener("click", e => {
+  const d = e.target.closest("[data-wd]"); if (d) { const c = d.dataset.wd; W = W.filter(x => x !== c); delete WM[c]; delete WC[c]; WA.delete(c); saveW(); if (wOpen === c) wOpen = null; renderWatch(); return; }
+  const k = e.target.closest("[data-wc]"); if (k) { const c = k.dataset.wc; WC[c] = catOf(c) === "s" ? "l" : "s"; WA.delete(c); saveW(); renderWatch(); return; }
+  if (e.target.closest(".wbody")) return;
+  const o = e.target.closest("[data-wo]"); if (o) { wOpen = wOpen === o.dataset.wo ? null : o.dataset.wo; if (wOpen) { if (!ALL) loadAll().then(renderWatch).catch(() => {}); if (!SCAM) getMM("scr_all.json").then(j => { SCAM = j; renderWatch(); }).catch(() => {}); } renderWatch(); }
+});
+$("#wexp").addEventListener("click", async () => {
+  const txt = JSON.stringify({watch: W, watchCat: WC, watchMeta: WM});
+  try { await navigator.clipboard.writeText(txt); $("#wexp").textContent = "복사됨"; setTimeout(() => $("#wexp").textContent = "목록 복사", 1500); }
+  catch (e) { openWin("목록 복사", `<p class="huse">아래 글을 길게 눌러 복사</p><textarea style="width:100%;min-height:180px;background:var(--panel);color:var(--ink);border:1px solid #333;border-radius:6px;font:12px var(--mono)">${esc(txt)}</textarea>`); }
+});
+$("#wimp").addEventListener("click", () => openWin("목록 붙여넣기", `<div class="form"><label>JP INVESTMENT의 '관심 종목 복사' 또는 여기 '목록 복사'로 복사한 글<textarea id="wimpt" style="width:100%;min-height:180px;margin-top:6px;background:var(--panel);color:var(--ink);border:1px solid #333;border-radius:6px;padding:10px;font:13px var(--mono)"></textarea></label>
+  <p class="cc">지금 목록에 합쳐짐(같은 종목은 붙여넣은 분류로)</p><button class="btn p" id="wimpgo">가져오기</button></div>`, () => {
+  $("#wimpgo").addEventListener("click", () => {
+    try { const j = JSON.parse($("#wimpt").value); const add = Array.isArray(j) ? j : (j.watch || []);
+      for (const c of add) { if (!/^[0-9A-Z]{6}$/.test(c)) continue; if (!W.includes(c)) W.push(c); WC[c] = (j.watchCat || {})[c] || WC[c] || "l"; if ((j.watchMeta || {})[c] && !WM[c]) WM[c] = j.watchMeta[c]; }
+      saveW(); closeWin(); renderWatch();
+    } catch (e) { $("#wimpt").style.borderColor = "var(--up)"; }
+  });
+}));
+function slgTable(rs) {
+  const st = (xs, h) => { const v = xs.map(r => r["r" + h]).filter(x => x != null); if (!v.length) return `<td class="n s">–</td>`;
+    const w = v.filter(x => x > 0).length / v.length * 100, a = v.reduce((p, q) => p + q, 0) / v.length;
+    return `<td class="n">${w.toFixed(0)}% <span class="${cl(a)}" style="font-size:11px">${a > 0 ? "+" : ""}${a.toFixed(1)}</span><div class="cc">${v.length}건</div></td>`; };
+  const row = (t, xs) => `<tr><td>${esc(t)} <span class="s">${xs.length}</span></td>${st(xs, 5)}${st(xs, 10)}${st(xs, 20)}</tr>`;
+  const tagset = ["주봉 확정", "주봉 잠정", "일봉 확인 3일+", "RSI>50 돌파", "52주 고가 근처", "정배열", "RSI≤50", "거래량", "다이버전스", "상승캔들", "하락캔들", "3분기 연속 영업이익 증가", "영업이익 흑자 전환", "당일 급등(+7%↑)", "갭상승(+3%↑)", "업종 동반 강세(+3%↑)"];
+  return `<div class="cc" style="margin:4px 0">스크리너에 새로 들어온 날 종가에 샀다고 가정 · 승률과 평균 수익률 · 같은 종목 재진입은 20일 지나야 새 신호</div>
+    <div class="scroll"><table><tr><th>구분</th><th class="n">5일</th><th class="n">10일</th><th class="n">20일</th></tr>${row("전체", rs)}
+    <tr><td colspan="4" class="a" style="font-size:12px">조건별</td></tr>${tagset.map(t => row(t, rs.filter(r => (r.tags || []).includes(t)))).join("")}</table></div>`;
+}
+function renderLscr() {
+  if (!SCRM) return;
+  const tag = (t, c) => `<span class="tag" style="border-color:${c};color:${c}">${esc(t)}</span>`;
+  const rowH = x => `<div class="srow" data-la="${x.c}"><div class="t"><div style="flex:1;min-width:0"><b>${esc(x.n || (stOf(x.c) || [])[1] || x.c)}</b> <span class="cc">${x.c} · ${esc(x.sec || (stOf(x.c) || [])[5] || "")}</span></div>
+    ${(x.dconf || 0) >= 1 ? `<span class="a cc">일봉 ${x.dconf}일</span>` : ""}<span class="cc">RSI ${x.rsi}/${x.sig}</span><b class="n ${cl(x.chg)}" style="font-size:13px">${pc(x.chg, 2)}</b></div>
+    <div style="margin-top:4px">${x.fund_t ? tag(x.fund_t, "#9ccc65") : ""}${(x.why || []).map(w => tag(w, "var(--amber)")).join("")}${[...(x.cu || []).map(n => "주봉 " + n), ...(x.du || []).map(n => "일봉 " + n)].map(n => tag(n, "var(--up)")).join("")}${[...(x.cd || []).map(n => "주봉 " + n), ...(x.dd || []).map(n => "일봉 " + n)].map(n => tag("⚠ " + n, "var(--down)")).join("")}${W.includes(x.c) ? tag("관심 종목", "var(--sub)") : ""}</div></div>`;
+  const ps = SCRM.passed || [], nr = SCRM.near || [];
+  $("#lsmeta").textContent = `판정 ${f(SCRM.filled)}/${f(SCRM.universe)} · ${(SCRM.generated || "").slice(5, 16).replace("T", " ").replace("-", "/")}`;
+  $("#lscr").innerHTML = `<details class="fd" open><summary>▾ 통과 ${ps.length}종목</summary>${ps.map(rowH).join("") || `<div class="cc">오늘 통과 종목 없음</div>`}</details>
+    ${nr.length ? `<details class="fd"><summary>▾ 돌파 임박 ${nr.length}종목 · RSI가 시그널 2pt 아래에서 상승 중</summary>${nr.map(rowH).join("")}</details>` : ""}
+    <details class="fd"><summary>▾ 신호 성과 · 기록 ${SLGM ? (SLGM.rows || []).length : "…"}건</summary>${SLGM ? slgTable(SLGM.rows || []) : `<div class="cc">불러오는 중</div>`}</details>
+    <div class="cc" style="margin-top:6px">하락 캔들은 −2점(백테스트상 유일하게 유의한 악재) · 나머지 신호는 효과가 입증되지 않아 태그로만 표시</div>`;
+}
+$("#lscr").addEventListener("click", e => { const r = e.target.closest("[data-la]"); if (!r) return; const c = r.dataset.la; if (!W.includes(c)) wAdd(c, "l"); wOpen = c; renderWatch(); renderLscr(); document.getElementById("wlist").scrollIntoView({behavior: "smooth"}); });
+async function initWatch() {
+  renderWatch();
+  try { KRM = await getMM("krmkt.json"); KRM._m = {}; (KRM.stocks || []).forEach(y => KRM._m[y[0]] = y); renderWatch(); }
+  catch (e) { $("#wlist").innerHTML = `<div class="empty">JP INVESTMENT 데이터를 불러오지 못함 (${esc(e.message)})</div>`; return; }
+  getMM("screener.json").then(j => { SCRM = j; renderLscr(); }).catch(e => { $("#lscr").innerHTML = `<div class="empty">장기 스크리너 데이터를 불러오지 못함</div>`; });
+  getMM("dart.json").then(j => { DART = j; renderWatch(); }).catch(() => {});
+  getMM("scr_log.json").then(j => { SLGM = j; renderLscr(); }).catch(() => {});
+  getMM("reports.json").then(j => { RPS = j; renderWatch(); }).catch(() => {});
+}
 fetch("data.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
   D = j; const g = (D.meta.generated || "").slice(5, 16).replace("T", " ").replace("-", "/");
   $("#hmeta").innerHTML = `기준 ${md(D.meta.asof)}<br>갱신 ${esc(g)}`;
-  renderScr(); renderInv(); renderLog();
+  renderScr(); renderInv(); renderLog(); initWatch();
 }).catch(e => { $("#clist").innerHTML = `<div class="empty">데이터를 불러오지 못함 (${esc(e.message)})</div>`; $("#hmeta").textContent = "오류"; });
 }
 </script>

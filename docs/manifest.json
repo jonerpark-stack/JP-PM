@@ -1,6 +1,6 @@
 {
-  "name": "JP SCREENING",
-  "short_name": "JP SCREEN",
+  "name": "JP PM",
+  "short_name": "JP PM",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0a0a0a",

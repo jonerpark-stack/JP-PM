@@ -83,9 +83,16 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <style>
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .st{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
-.st span{display:block;font:11px var(--mono);color:var(--sub)}
-.st b{display:block;font:800 clamp(17px,5vw,22px)/1.25 var(--mono);white-space:nowrap}
-.st i{font:normal 11px var(--mono);color:var(--sub)}
+.st>span{display:block;font:11px var(--mono);color:var(--sub)}
+.st>b{display:block;font:800 clamp(17px,5vw,22px)/1.25 var(--mono);white-space:nowrap}
+.st>i{font:normal 11px var(--mono);color:var(--sub)}
+.scr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin-top:10px}
+.scr>b{font:800 34px/1 var(--mono);color:var(--amber)}.scr>b small{font-size:12px;color:var(--sub);margin-left:2px}
+.sbr{display:grid;grid-template-columns:3.8em minmax(0,1fr) 4.4em;gap:6px;align-items:center;font-size:11.5px;color:var(--sub);padding:1px 0}
+.sbr .tr{height:6px;background:#1b2740;border-radius:3px;overflow:hidden}.sbr .tr i{display:block;height:100%;background:var(--amber)}
+.sbr b{font:600 11.5px var(--mono);color:var(--ink);text-align:right}
+.scb{font:700 11px var(--mono);color:var(--amber);border:1px solid #5a4a2c;border-radius:3px;padding:0 5px;margin-left:6px;white-space:nowrap}
+.trow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .srch{margin-top:12px;position:relative}
 .srch input{width:100%;padding:11px 12px;border-radius:6px;border:1px solid #2c3a57;background:var(--panel);font-size:16px}
 .sug{border:1px solid #2c3a57;border-top:0;border-radius:0 0 6px 6px}
@@ -121,6 +128,9 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div class="huse"><b>어떻게 쓰나</b>종목명이나 코드를 넣으면 5단계 중 어디까지 통과했는지 표시</div>
   <div class="srch"><input id="q" placeholder="종목명 · 코드" autocomplete="off" inputmode="search"><div class="sug" id="sug"></div></div>
   <div id="chk"></div>
+  <div class="sec">— 점수 상위 <small>단계와 상관없이 100점 환산</small></div>
+  <div class="huse"><b>어떻게 읽나</b>앞 단계에서 걸렸어도 다른 항목이 좋은 종목 · 누르면 위 종목 검사에 표시</div>
+  <div id="toplist"></div>
   <div class="sec">— 깔때기 ▼</div>
   <div class="huse"><b>어떻게 읽나</b>위에서 아래로 한 단계씩 거른 종목 수 · 데이터 없음(미검증)과 실제 탈락을 나눠 셈</div>
   <div id="fun"></div>
@@ -216,6 +226,16 @@ details.fd>summary::-webkit-details-marker{display:none}
   <div class="sec">— 계산 규칙</div>
   <div class="scroll"><table class="stack"><thead><tr><th>단계</th><th>규칙</th><th>근거</th></tr></thead><tbody id="rules"></tbody></table></div>
 
+  <div class="sec">— 점수 100점 <small>제안 가중치</small></div>
+  <div class="huse"><b>어떻게 읽나</b>단계 통과 여부와 따로, 항목별로 얼마나 좋은지를 합산 · 가중치는 config.json의 score_w에서 바꿈 · 성과가 쌓이면 실제 수익률로 다시 맞춤</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>항목</th><th>배점</th><th>계산</th></tr></thead><tbody>
+    <tr><td>실적</td><td class="n">20</td><td>전년 동기 대비 매출 증가율(30%에서 만점) 25% · 영업이익 증가율(50%에서 만점, 흑자전환 만점) 40% · OPM 개선폭(3%p에서 만점) 35%</td></tr>
+    <tr><td>수급</td><td class="n">20</td><td>5일 순매수 ÷ 20일 평균 거래량: 외국인(+30%에서 만점, −30%면 0) 50% · 기관 35% · 3일 연속 순매수나 순매수 전환 15% · 프로그램은 미확보</td></tr>
+    <tr><td>차트</td><td class="n">25</td><td>주봉 RSI(A형·C형 충족 만점, 45~65 중간, 그 밖 낮음) 40% · 일봉 RSI×Signal(6) 상향 돌파와 RSI 저점 상승 40% · 20일선 위·정배열 20%</td></tr>
+    <tr><td>거래대금</td><td class="n">10</td><td>20일 평균 거래대금(10억 0점, 50억 만점) 60% · 당일 거래대금 배율(0.8배 0점, 1.5배 만점) 40%</td></tr>
+    <tr><td>타점</td><td class="n">25</td><td>지금 가격 기준 TP1 상승여력(10%에서 만점) 32% · 손익비(2R에서 만점) 36% · 손절폭/ATR(1배 이상 만점) 16% · TP2 상승여력(20%에서 만점) 16% · 손절폭 12% 넘으면 절반</td></tr>
+    <tr><td>감점</td><td class="n">−10</td><td>최근 5거래일 +20% 넘게 오른 과열 종목</td></tr>
+  </tbody></table></div>
   <div class="sec">— 기존 기준과 다른 점 <small>12/8 점검</small></div>
   <div class="huse"><b>출처</b>기존 = 메모·12/4 대화·JP INVESTMENT 코드 · 명세 = ChatGPT 요구사항 문서</div>
   <div class="scroll"><table class="stack">
@@ -283,6 +303,14 @@ const qn = q => { if (!q) return ""; const m = +q.slice(4); return m % 3 === 0 ?
 const pct = (a, b) => (a / b - 1) * 100;
 const store = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 let D = null, ALL = null;
+const SCN = {fin: "실적", flow: "수급", chart: "차트", liq: "거래대금", trade: "타점"};
+function scoreHTML(sc) {
+  if (!sc || sc.t == null) return `<div class="cc" style="margin-top:8px">점수 계산 불가(시세 지연·이력 부족)</div>`;
+  const W = (D && D.meta.score_w) || {};
+  return `<div class="scr"><b>${Math.round(sc.t)}<small>/100</small></b><div>${Object.keys(SCN).map(k => { const v = sc.p[k], w = W[k] || 1;
+    return `<div class="sbr"><span>${SCN[k]}</span><span class="tr"><i style="width:${v == null ? 0 : Math.min(100, v / w * 100)}%"></i></span><b>${v == null ? "미확보" : Math.round(v) + "/" + w}</b></div>`; }).join("")}</div></div>
+    ${sc.pen ? `<div class="cc fail" style="margin-top:4px">과열 감점 ${sc.pen}점</div>` : ""}${sc.p.flow == null ? `<div class="cc" style="margin-top:4px">수급 미확보 → 나머지 항목으로 100점 환산</div>` : ""}`;
+}
 
 /* ---------- 탭 ---------- */
 const TABS = ["scr", "inv", "wat", "log", "rule"];
@@ -377,7 +405,7 @@ function cardHTML(c, i) {
   if (c.A && c.A.pdip) warn.push("잠정 주봉 RSI 50 하회");
   if (c.tv20 < 100) warn.push(`거래대금 ${f(c.tv20)}억`);
   return `<div class="card" tabindex="0" data-i="${i}">
-   <div class="ch"><span class="gb ${c.g}">${c.g}</span><div><div class="cn">${esc(c.n)}</div><div class="cc">${c.c} · ${esc(c.sec)} · ${esc(c.kind)}형</div></div>
+   <div class="ch"><span class="gb ${c.g}">${c.g}</span><div><div class="cn">${esc(c.n)}${c.sc && c.sc.t != null ? `<span class="scb">${Math.round(c.sc.t)}점</span>` : ""}</div><div class="cc">${c.c} · ${esc(c.sec)} · ${esc(c.kind)}형</div></div>
    <div class="cp">${f(c.close)}<small class="${cl(c.chg)}">${pc(c.chg, 2)}</small></div></div>
    <div class="lvl"><div>진입${lv.e && lv.e[0] !== lv.e[1] ? "(구간)" : ""}<b>${eTxt(lv)}</b></div><div>손절<b>${f(lv.stop)}</b></div><div>TP1 ${lv.up1 != null ? pc(lv.up1) : ""}<b>${f(lv.tp1)}</b></div><div>TP2 ${lv.up2 != null ? pc(lv.up2) : ""}<b>${f(lv.tp2)}</b></div></div>
    <div class="kv"><span>R(TP1)</span><b class="${(lv.r1 || 0) >= 2 ? "a" : ""}">${lv.r1 ?? "–"}R</b><span>ATR 손절 시</span><b>${lv.r_atr ?? "–"}R</b>
@@ -410,6 +438,7 @@ function candDetail(c) {
   <div class="huse"><b>트리거</b>${esc(c.trig_t)} · 기준일 ${c.trig ? "발생" : "미발생"} (일봉 RSI ${r1(c.drsi)} / Signal(6) ${r1(c.dsig)})</div>
   <div class="huse"><b class="o">주의</b>수수료·슬리피지·호가 미반영 · 갭하락 시 손절가 체결 안 될 수 있음</div>
   ${c.fails.length ? `<div class="sec">— 승격 조건</div><ul class="why">${c.fails.map(x => `<li><span class="fail">${esc(x)}</span> → ${esc(promote(x))}</li>`).join("")}</ul>` : ""}
+  <div class="sec">— 점수</div>${scoreHTML(c.sc)}
   <div class="sec">— 수급</div><div id="cflow"><div class="cc" style="padding:8px 0">수급 불러오는 중</div></div>
   <div class="sec">— 실적 Gate</div>${ft}
   <div class="sec">— 근거 3줄</div>
@@ -479,14 +508,22 @@ $("#q").addEventListener("input", async e => {
   $("#sug").innerHTML = hits.map(x => `<button data-c="${x.c}"><span>${esc(x.n)}</span><span class="cc">${x.c}</span></button>`).join("") || `<div class="cc" style="padding:8px">시총 1,000억 이상 종목에서 못 찾음</div>`;
 });
 $("#sug").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return; const x = ALL.find(z => z.c === b.dataset.c); $("#sug").innerHTML = ""; $("#q").value = x.n;
+  const b = e.target.closest("button"); if (!b) return; const x = ALL.find(z => z.c === b.dataset.c); $("#sug").innerHTML = ""; $("#q").value = x.n; showChk(x);
+});
+function showChk(x) {
   $("#chk").innerHTML = `<div class="chk"><div class="ch"><div><div class="cn">${esc(x.n)}</div><div class="cc">${x.c} · ${esc(x.sec)}</div></div><div class="cp">${f(x.close)}<small class="${cl(x.chg)}">${pc(x.chg, 2)}</small></div></div>
     <div class="steps">${STG.map((t, i) => `<i class="${i < x.st ? "on" : ""}" title="${t}"></i>`).join("")}</div>
     <div class="cc">${STG.map((t, i) => (i < x.st ? "✓ " : "· ") + t).join("  ")}</div>
     <div class="huse"><b>${x.st}/5단계</b>${esc(x.why)}</div>
+    ${scoreHTML(x.sc)}
     <div class="kv"><span>실적</span><b>${x.g1 === "pass" ? "통과" : x.g1 === "fail" ? "탈락" : "미검증"}</b><span>거래대금</span><b>${f(x.tv20)}억</b><span>주봉 RSI</span><b>${r1(x.wrsi_c)} / ${r1(x.wrsi)}</b><span>일봉 RSI·Sig</span><b>${r1(x.drsi)} / ${r1(x.dsig)}</b></div>
-    <ul class="why"><li>${esc(finLine(x.fin))}</li>${x.dcross ? "<li>일봉 RSI가 Signal(6) 상향 돌파(기존 스윙 신호)</li>" : ""}</ul></div>`;
-});
+    <ul class="why"><li>${esc(finLine(x.fin))}</li>${x.dcross ? "<li>일봉 RSI가 Signal(6) 상향 돌파(기존 스윙 신호)</li>" : ""}${x.f5 != null ? `<li>5일 순매수 / 20일 평균 거래량: 외국인 ${pc(x.f5 * 100)} · 기관 ${pc(x.o5 * 100)}</li>` : ""}${x.lv && x.lv.tp1 ? `<li>지금 가격 기준 TP1 ${f(x.lv.tp1)}(${pc(x.lv.up1)}) · 손절 ${f(x.lv.stop)} · ${x.lv.r1}R</li>` : ""}</ul></div>`;
+}
+async function renderTop() {
+  const T = D.top || [];
+  $("#toplist").innerHTML = T.length ? T.map((t, i) => `<div class="trow" data-tc="${t.c}"><span class="n s" style="width:1.6em">${i + 1}</span><div style="flex:1;min-width:0"><b>${esc(t.n)}</b><div class="cc">${t.c} · ${esc(t.sec)} · ${t.st}/5단계</div></div><b class="n ${cl(t.chg)}" style="font-size:12px">${pc(t.chg, 2)}</b><span class="scb">${Math.round(t.sc.t)}점</span></div>`).join("") : `<div class="empty">점수 없음</div>`;
+}
+$("#toplist").addEventListener("click", e => { const r = e.target.closest("[data-tc]"); if (!r) return; const t = (D.top || []).find(z => z.c === r.dataset.tc); if (!t) return; $("#q").value = t.n; showChk(t); document.getElementById("chk").scrollIntoView({behavior: "smooth", block: "center"}); });
 
 /* ---------- 보유종목 ---------- */
 /* 보유 목록·수량·평단·예수금은 이 기기에만 저장(jps_pf) · 분석은 국내 = JP INVESTMENT px/, 미국 = us/ 일봉으로 화면에서 직접 계산 */
@@ -862,7 +899,7 @@ async function initWatch() {
 fetch("data.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
   D = j; const g = (D.meta.generated || "").slice(5, 16).replace("T", " ").replace("-", "/");
   $("#hmeta").innerHTML = `기준 ${md(D.meta.asof)}<br>갱신 ${esc(g)}`;
-  renderScr(); renderInv(); renderLog(); initWatch();
+  renderScr(); renderTop(); renderInv(); renderLog(); initWatch();
 }).catch(e => { $("#clist").innerHTML = `<div class="empty">데이터를 불러오지 못함 (${esc(e.message)})</div>`; $("#hmeta").textContent = "오류"; });
 }
 </script>

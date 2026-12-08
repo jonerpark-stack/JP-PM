@@ -3,6 +3,7 @@
   "hold_kr": ["005930", "252990"],
   "hold_us": ["NVDA"],
   "us_top": 100,
+  "score_w": {"fin": 20, "flow": 20, "chart": 25, "liq": 10, "trade": 25},
   "prop": {
     "min_tv20_eok": 50,
     "hot_ret5": 20.0,

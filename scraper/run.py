@@ -156,6 +156,9 @@ def analyze(code, px, f):
     dl = [(v, dd, "일봉 스윙저점") for v, dd in pivots(d[-23:], "l", span=3, min_after=0) if later_min(dd) >= v]
     tr = [max(d[i][2], d[i-1][4]) - min(d[i][3], d[i-1][4]) for i in range(len(d)-14, len(d))]
     res["atr"] = round(sum(tr) / 14, 1)
+    res["v20"] = v20; res["m20"] = sum(cl[-20:]) / 20; res["m60"] = sum(cl[-60:]) / 60
+    lo1 = [v for v in dr[-10:] if v is not None]; lo0 = [v for v in dr[-30:-10] if v is not None]
+    res["dlo"] = [round(min(lo0), 1), round(min(lo1), 1)] if lo0 and lo1 else None
     res["_res"] = sorted(dh + wh); res["_sup"] = sorted(dl); res["_last"] = d[-1]
     return res
 
@@ -281,7 +284,74 @@ for c in uni:
 rows.sort(key=lambda x: (ORDER[x["grade"]["g"]], -(x["grade"]["lv"].get("r1") or 0), -x["mv"]))
 print(f"[SCR] 기준일 {ASOF} · " + " · ".join(f"{k} {v}" for k, v in sorted(cnt.items())))
 
-KEEP = ("c", "n", "mkt", "sec", "mv", "close", "chg", "tv20", "volx", "tvx", "ret5", "rs1", "rs5", "wrsi", "wrsi_c", "wsig", "drsi", "dsig", "dcross", "bull", "fin", "A", "C", "atr")
+# ---------------- 종목별 투자자 수급 (네이버 증권: 외국인·기관·개인 순매수 수량, 최근 20거래일) ----------------
+from concurrent.futures import ThreadPoolExecutor
+NH = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", "Referer": "https://m.stock.naver.com/"}
+def num_q(v):
+    try: return int(str(v).replace(",", "").replace("+", ""))
+    except Exception: return None
+def flow(code):
+    for i in range(2):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=20", headers=NH), timeout=15) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            return code, [[x["bizdate"], num_q(x.get("foreignerPureBuyQuant")), num_q(x.get("organPureBuyQuant")), num_q(x.get("individualPureBuyQuant"))] for x in j][::-1]
+        except Exception:
+            time.sleep(0.5)
+    return code, None
+fcodes = list(dict.fromkeys(uni + CFG["hold_kr"]))
+t0 = time.time(); FLOW = {}
+with ThreadPoolExecutor(max_workers=4) as ex:
+    for code, rows_ in ex.map(flow, [] if os.environ.get("NO_NET") else fcodes):
+        if rows_: FLOW[code] = rows_
+json.dump({"asof": ASOF, "at": NOW.isoformat(timespec="minutes"), "src": "네이버 증권 투자자별 매매동향", "rows": FLOW},
+          open(os.path.join(DOCS, "flow.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(f"[FLOW] 수급 {len(FLOW)}/{len(fcodes)} · {time.time() - t0:.0f}초")
+
+# ---------------- 점수 (100점 만점, 가중치는 config.json score_w · 제안값) ----------------
+W = CFG.get("score_w", {"fin": 20, "flow": 20, "chart": 25, "liq": 10, "trade": 25})
+lin = lambda v, a, b: 0.0 if v is None else max(0.0, min(1.0, (v - a) / (b - a)))
+def score(x):
+    if x.get("st") != "ok": return None
+    p = {}
+    fi = x.get("fin")
+    p["fin"] = W["fin"] * (0.25 * lin(fi["sy"], 0, 30) + 0.40 * (1.0 if fi["turn"] else lin(fi["oy"], 0, 50)) + 0.35 * lin(fi["dm"], 0, 3)) if fi else 0.0
+    fl, v20 = FLOW.get(x["c"]), x.get("v20") or 0
+    if fl and len(fl) >= 5 and v20:
+        f5 = sum(r[1] or 0 for r in fl[-5:]) / v20; o5 = sum(r[2] or 0 for r in fl[-5:]) / v20
+        def streak(k):
+            n = 0
+            for r in reversed(fl):
+                if (r[k] or 0) > 0: n += 1
+                else: break
+            return n
+        L, P = fl[-1], fl[-2]
+        turn = ((L[1] or 0) > 0 > (P[1] or 0)) or ((L[2] or 0) > 0 > (P[2] or 0))
+        p["flow"] = W["flow"] * (0.50 * lin(f5, -0.3, 0.3) + 0.35 * lin(o5, -0.3, 0.3) + 0.15 * (1.0 if streak(1) >= 3 or streak(2) >= 3 or turn else 0.0))
+        x["f5"], x["o5"] = round(f5, 3), round(o5, 3)
+    else: p["flow"] = None
+    a_ok, c_ok, wr = bool(x.get("A") and x["A"]["ok"]), bool(x.get("C") and x["C"]["ok"]), x["wrsi_c"]
+    wk = 1.0 if (a_ok or c_ok) else 0.7 if 50 < wr <= 65 else 0.6 if 45 <= wr <= 50 else 0.3 if wr > 65 else 0.2
+    dk = (0.6 if x["dcross"] and (x["drsi"] or 0) < 50 else 0.4 if (x["drsi"] or 0) > (x["dsig"] or 0) else 0.0) + (0.4 if x.get("dlo") and x["dlo"][1] > x["dlo"][0] else 0.0)
+    tk = (0.5 if x["close"] > x["m20"] else 0.0) + (0.5 if x["m20"] > x["m60"] else 0.0)
+    p["chart"] = W["chart"] * (0.4 * wk + 0.4 * min(1.0, dk) + 0.2 * tk)
+    p["liq"] = W["liq"] * (0.6 * lin(x["tv20"], 10, 50) + 0.4 * lin(x.get("tvx"), 0.8, 1.5))
+    try: lv = levels(x, "C" if c_ok and not a_ok else "A")
+    except Exception: lv = {"err": "계산 불가"}
+    p["trade"] = 0.0 if lv.get("err") or lv.get("tp1") is None else W["trade"] * (0.32 * lin(lv["up1"], 0, 10) + 0.36 * lin(lv["r1"], 0, 2) + 0.16 * lin(lv.get("satr"), 0.3, 1) + 0.16 * lin(lv.get("up2"), 0, 20))
+    if p["trade"] and lv.get("stop_pct", 0) > PROP["max_stop_pct"]: p["trade"] *= 0.5   # 손절폭이 너무 넓으면 손익비가 좋아도 절반만
+    x["lv_all"] = lv
+    pen = -10.0 if (x.get("ret5") or 0) > PROP["hot_ret5"] else 0.0
+    have = [k for k in W if p.get(k) is not None]; cap = sum(W[k] for k in have)
+    t = max(0.0, min(100.0, sum(p[k] for k in have) / cap * 100 + pen)) if cap else None
+    return {"t": None if t is None else round(t, 1), "p": {k: (None if v is None else round(v, 1)) for k, v in p.items()}, "pen": pen}
+for x in allx.values():
+    try: x["sc"] = score(x)
+    except Exception as e: x["sc"] = None; print("[SC]", x["c"], e)
+for x in rows: x["sc"] = allx[x["c"]].get("sc")
+rows.sort(key=lambda x: (ORDER[x["grade"]["g"]], -((x.get("sc") or {}).get("t") or 0)))
+
+KEEP = ("c", "n", "mkt", "sec", "mv", "close", "chg", "tv20", "volx", "tvx", "ret5", "rs1", "rs5", "wrsi", "wrsi_c", "wsig", "drsi", "dsig", "dcross", "bull", "fin", "A", "C", "atr", "sc", "f5", "o5")
 cands = []
 for x in rows:
     y = {k: x.get(k) for k in KEEP}; g = x["grade"]
@@ -321,31 +391,9 @@ for c, x in allx.items():
     st, why = stage(x)
     ALL.append({"c": c, "n": x["n"], "sec": x["sec"], "st": st, "why": why, "close": x.get("close"), "chg": x.get("chg"), "g1": x.get("g1"), "fin": x.get("fin"),
                 "tv20": x.get("tv20"), "ret5": x.get("ret5"), "wrsi": x.get("wrsi"), "wrsi_c": x.get("wrsi_c"), "drsi": x.get("drsi"), "dsig": x.get("dsig"),
-                "dcross": x.get("dcross"), "A": bool(x.get("A") and x["A"]["ok"]), "C": bool(x.get("C") and x["C"]["ok"])})
-
-# ---------------- 종목별 투자자 수급 (네이버 증권: 외국인·기관·개인 순매수 수량, 최근 20거래일) ----------------
-from concurrent.futures import ThreadPoolExecutor
-NH = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", "Referer": "https://m.stock.naver.com/"}
-def num_q(v):
-    try: return int(str(v).replace(",", "").replace("+", ""))
-    except Exception: return None
-def flow(code):
-    for i in range(2):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=20", headers=NH), timeout=15) as r:
-                j = json.loads(r.read().decode("utf-8"))
-            return code, [[x["bizdate"], num_q(x.get("foreignerPureBuyQuant")), num_q(x.get("organPureBuyQuant")), num_q(x.get("individualPureBuyQuant"))] for x in j][::-1]
-        except Exception:
-            time.sleep(0.5)
-    return code, None
-fcodes = list(dict.fromkeys(uni + CFG["hold_kr"]))
-t0 = time.time(); FLOW = {}
-with ThreadPoolExecutor(max_workers=4) as ex:
-    for code, rows_ in ex.map(flow, fcodes):
-        if rows_: FLOW[code] = rows_
-json.dump({"asof": ASOF, "at": NOW.isoformat(timespec="minutes"), "src": "네이버 증권 투자자별 매매동향", "rows": FLOW},
-          open(os.path.join(DOCS, "flow.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-print(f"[FLOW] 수급 {len(FLOW)}/{len(fcodes)} · {time.time() - t0:.0f}초")
+                "dcross": x.get("dcross"), "A": bool(x.get("A") and x["A"]["ok"]), "C": bool(x.get("C") and x["C"]["ok"]), "sc": x.get("sc"),
+                "f5": x.get("f5"), "o5": x.get("o5"), "lv": {k: (x.get("lv_all") or {}).get(k) for k in ("tp1", "up1", "r1", "stop", "satr")} if x.get("lv_all") else None})
+top = sorted([r for r in ALL if r["sc"] and r["sc"]["t"] is not None], key=lambda r: -r["sc"]["t"])[:15]
 
 # ---------------- 보유종목용 미국 일봉 (화면에서 직접 추가할 수 있게 시총 상위 N + 설정 종목) ----------------
 # 국내 보유종목 분석은 화면이 JP INVESTMENT의 px/ 파일로 직접 계산 · 수량·평단은 저장소에 올리지 않음
@@ -361,7 +409,7 @@ us_name = {x[0]: x[1] for x in usm}
 us_list = list(dict.fromkeys(CFG["hold_us"] + [x[0] for x in sorted(usm, key=lambda x: -(x[2] or 0))[:CFG.get("us_top", 100)]]))
 os.makedirs(os.path.join(DOCS, "us"), exist_ok=True)
 us_idx = []
-for t in us_list:
+for t in ([] if os.environ.get("NO_NET") else us_list):
     try:
         px = yahoo(t.replace(".", "-"))
         if len(px["d"]) < 60: raise ValueError("일봉 부족")
@@ -384,7 +432,7 @@ have = {(r["d"], r["c"]) for r in lg["rows"]}
 for x in cands:
     if (ASOF, x["c"]) in have or not x["lv"].get("e"): continue
     lv = x["lv"]
-    lg["rows"].append({"d": ASOF, "c": x["c"], "n": x["n"], "g": x["g"], "kind": x["kind"], "e": lv["e"][1], "stop": lv.get("stop"), "tp1": lv.get("tp1"), "tp2": lv.get("tp2")})
+    lg["rows"].append({"d": ASOF, "c": x["c"], "n": x["n"], "g": x["g"], "kind": x["kind"], "e": lv["e"][1], "stop": lv.get("stop"), "tp1": lv.get("tp1"), "tp2": lv.get("tp2"), "sc": (x.get("sc") or {}).get("t")})
 for r in lg["rows"]:
     try: d = J(os.path.join(MM, "data/scr/px", r["c"] + ".json"))["d"]
     except Exception: continue
@@ -400,12 +448,28 @@ for r in lg["rows"]:
         if lo_hit: r["hit"] = "손절"; break
         if hi_hit: r["hit"] = "TP1"; break
 lg["generated"] = NOW.isoformat(timespec="minutes")
+# 점수 보정용: 매일 점수 상위 30종목과 그 뒤 5·10거래일 수익률 (가중치를 실제 성과로 다시 맞출 때 사용)
+SLOG = os.path.join(DOCS, "score_log.json")
+try: sl = json.load(open(SLOG, encoding="utf-8"))
+except Exception: sl = {"rows": []}
+if not any(r["d"] == ASOF for r in sl["rows"]):
+    for r in sorted([r for r in ALL if r["sc"] and r["sc"]["t"] is not None], key=lambda r: -r["sc"]["t"])[:30]:
+        sl["rows"].append({"d": ASOF, "c": r["c"], "n": r["n"], "t": r["sc"]["t"], "p": r["sc"]["p"], "e": r["close"]})
+for r in sl["rows"]:
+    try: d = J(os.path.join(MM, "data/scr/px", r["c"] + ".json"))["d"]
+    except Exception: continue
+    i = next((k for k, b in enumerate(d) if b[0] == r["d"]), None)
+    if i is None: continue
+    for h in (5, 10):
+        if i + h < len(d): r[f"r{h}"] = round((d[i + h][4] / d[i][4] - 1) * 100, 2)
+json.dump(sl, open(SLOG, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 json.dump(lg, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
 meta = {"asof": ASOF, "generated": NOW.isoformat(timespec="minutes"), "src_at": kr.get("generated"), "universe": len(uni), "cnt": dict(cnt), "prop": PROP, "rule": RULE,
         "kospi": [ihist["KOSPI"][ASOF], round(k1, 2), round(k5, 2)], "kosdaq": [ihist["KOSDAQ"][ASOF], round(q1, 2), round(q5, 2)], "d5": ks[i0-5],
         "fx": {"price": fx["price"], "at": fx["at"]} if fx else None, "errs": errs, "default_hold": {"kr": CFG["hold_kr"], "us": CFG["hold_us"]}}
-json.dump({"meta": meta, "cands": cands, "watch": watch, "sectors": sectors},
+meta["score_w"] = W
+json.dump({"meta": meta, "cands": cands, "watch": watch, "sectors": sectors, "top": top},
           open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 json.dump({"asof": ASOF, "rows": ALL}, open(os.path.join(DOCS, "all.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(f"[OUT] 후보 {len(cands)} · 관찰 {len(watch)} · 미국 일봉 {len(us_idx)} · 기록 {len(lg['rows'])}" + (f" · 오류 {errs[:5]}" if errs else ""))

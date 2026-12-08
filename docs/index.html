@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JP SCREENING</title>
+<meta name="claude:search" content="국내 주식 1~2주 스윙 스크리너와 보유종목 매도 전략 대시보드. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 검정 바탕 앰버 글씨의 터미널형 모바일 화면.">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JP SCREENING">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* JP INVESTMENT와 같은 디자인: 터미널형 검정 바탕 · 앰버 강조 · 상승 빨강/하락 파랑 · 고정폭 숫자
+   IDEA: 증권사 HTS 한 화면 — 숫자 먼저, 근거는 3줄 이내
+   PICTURE: 실제 일봉·주봉 캔들 위에 진입·손절·목표 선
+   COLOUR/TYPE: JP INVESTMENT 토큰과 고정폭 글꼴 그대로
+   LAYOUT: 390px 한 열, 상단 탭 4개, 카드 누르면 전체화면 상세 */
+:root{color-scheme:dark;--bg:#0a0a0a;--panel:#111;--ink:#d9d9d9;--sub:#8a8a8a;--line:#222;--amber:#ffb000;--amber-ink:#1a1200;--up:#ff5f56;--down:#4da3ff;--ok:#9be39b;--blue:#8ab4f8;--orange:#f08a3c;
+  --mono:"JetBrains Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+.n{font-family:var(--mono)}.u{color:var(--up)}.d{color:var(--down)}.s{color:var(--sub)}.a{color:var(--amber)}.g{color:var(--ok)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:10;background:var(--bg);padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 6px}
+.top h1{margin:0;font:800 17px var(--mono);color:var(--amber);letter-spacing:.5px}
+.top .meta{color:var(--sub);font:12px var(--mono);text-align:right}
+.tabs{display:flex;padding:4px 10px 0;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;border:0;background:none;padding:10px 8px;min-height:44px;font:700 13px var(--mono);color:var(--sub);border-bottom:2px solid #222;white-space:nowrap}
+.tab.on{color:var(--amber);border-bottom-color:var(--amber)}
+.tab:focus-visible,.chip:focus-visible,.card:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+main{padding:0 16px calc(48px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+.note{margin:12px 0 0;padding:9px 11px;border:1px solid #333;border-radius:6px;font-size:12.5px;line-height:1.55;color:#bdbdbd}
+.note b{color:var(--amber)}
+.sec{margin:22px 0 0;padding:8px 10px;font:800 14px var(--mono);color:var(--amber);background:#1a1400;border-left:3px solid var(--amber);border-radius:0 4px 4px 0;display:flex;justify-content:space-between;gap:8px}
+.sec small{font:600 11px var(--mono);color:#b08a2a;align-self:center}
+.huse{font-size:12.5px;color:#bdbdbd;margin-top:6px;line-height:1.55}
+.huse b{color:var(--blue);margin-right:8px;font-weight:800}.huse b.o{color:var(--orange)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid #333;background:transparent;border-radius:4px;padding:6px 12px;min-height:36px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip.on{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.btn{border:1px solid #4a3a00;background:transparent;color:var(--amber);border-radius:6px;padding:9px 14px;min-height:44px;font:700 13px var(--mono)}
+.btn.p{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+.prop{font:700 10px var(--mono);color:var(--orange);border:1px solid #5a3410;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.tag{display:inline-block;font:700 10.5px var(--mono);border:1px solid #333;color:var(--sub);border-radius:3px;padding:1px 6px;margin:0 4px 4px 0;white-space:nowrap}
+.tag.w{border-color:#5a3410;color:var(--orange)}.tag.k{border-color:#2a4a2a;color:var(--ok)}
+.empty{color:var(--sub);text-align:center;padding:28px 0;font:13px var(--mono)}
+.cc{font:11px var(--mono);color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+th{font:700 11px var(--mono);color:var(--sub);text-align:left;padding:6px 4px;border-bottom:1px solid #333;white-space:nowrap}
+td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.why{margin:8px 0 0;padding:0;list-style:none;font-size:12.5px;color:#c8c8c8;line-height:1.5}
+.why li{padding-left:12px;position:relative;margin-bottom:2px}.why li::before{content:"·";position:absolute;left:2px;color:var(--amber)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:3px 10px;margin-top:8px;font-size:12px;color:var(--sub)}
+.kv b{font:600 12.5px var(--mono);color:var(--ink);text-align:right;white-space:nowrap}
+.miss{margin-top:8px;padding:9px 11px;border:1px dashed #444;border-radius:6px;font-size:12.5px;color:#bdbdbd}
+.miss b{color:var(--orange)}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.2em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.8em;margin-inline-start:-6.2em;color:var(--sub);font:11px var(--mono);white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<header>
+  <div class="top"><h1>JP SCREENING</h1><div class="meta" id="hmeta">불러오는 중</div></div>
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-t="scr" role="tab">스크리닝</button>
+    <button class="tab" data-t="inv" role="tab">보유종목</button>
+    <button class="tab" data-t="log" role="tab">성과</button>
+    <button class="tab" data-t="rule" role="tab">기준</button>
+  </nav>
+</header>
+<main>
+<p class="note">규칙 계산 결과이며 매매 권고 아님 · 평일 20시 이후 갱신 · <span class="prop">제안</span> = 명세에 수치가 없어 임시로 정한 값(기준 탭)</p>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+.st span{display:block;font:11px var(--mono);color:var(--sub)}
+.st b{display:block;font:800 clamp(17px,5vw,22px)/1.25 var(--mono);white-space:nowrap}
+.st i{font:normal 11px var(--mono);color:var(--sub)}
+.srch{margin-top:12px;position:relative}
+.srch input{width:100%;padding:11px 12px;border-radius:6px;border:1px solid #333;background:var(--panel);font-size:16px}
+.sug{border:1px solid #333;border-top:0;border-radius:0 0 6px 6px}
+.sug button{display:flex;width:100%;justify-content:space-between;border:0;border-top:1px solid #1d1d1d;background:none;padding:11px 12px;min-height:44px;text-align:left;font-size:14px}
+.chk{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0}
+.steps i{height:6px;border-radius:2px;background:#2a2a2a}.steps i.on{background:var(--amber)}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.fr .bar{grid-column:1/-1;height:4px;background:#1d1d1d;border-radius:2px}.fr .bar i{display:block;height:100%;background:var(--amber);border-radius:2px}
+.fr b{font:800 14px var(--mono);text-align:right}
+.fr small{grid-column:1/-1;color:var(--sub);font-size:11.5px}
+.card{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ch{display:flex;align-items:center;gap:8px}
+.gb{flex:none;width:26px;height:26px;border-radius:4px;display:grid;place-items:center;font:800 14px var(--mono);border:1px solid #444;color:var(--sub)}
+.gb.S{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}.gb.A{border-color:var(--amber);color:var(--amber)}
+.cn{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp{margin-left:auto;text-align:right;font:700 14px var(--mono);white-space:nowrap}
+.cp small{display:block;font-size:11px}
+.lvl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.lvl div{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 6px;font-size:10.5px;color:var(--sub)}
+.lvl b{display:block;font:700 12.5px var(--mono);color:var(--ink);white-space:nowrap}
+.fail{color:var(--orange)}
+.rs{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:6px;font-size:12px;padding:3px 0}
+.rs .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs .tr{position:relative;height:12px;background:#151515}
+.rs .tr::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#444}
+.rs .tr i{position:absolute;top:2px;bottom:2px}
+.rs b{font:600 12px var(--mono);text-align:right}
+</style>
+<section id="v-scr">
+  <div class="stats" id="stats"></div>
+  <div class="sec">— 종목 검사</div>
+  <div class="huse"><b>어떻게 쓰나</b>종목명이나 코드를 넣으면 5단계 중 어디까지 통과했는지 표시</div>
+  <div class="srch"><input id="q" placeholder="종목명 · 코드" autocomplete="off" inputmode="search"><div class="sug" id="sug"></div></div>
+  <div id="chk"></div>
+  <div class="sec">— 깔때기 ▼</div>
+  <div class="huse"><b>어떻게 읽나</b>위에서 아래로 한 단계씩 거른 종목 수 · 데이터 없음(미검증)과 실제 탈락을 나눠 셈</div>
+  <div id="fun"></div>
+  <div class="sec">— 신규 후보 <small id="ccount"></small></div>
+  <div class="huse"><b>언제 보나</b>평일 20시 이후 · S = 트리거까지 발생 · A = 가격·손익비 충족, 트리거 대기 · B = 관심(미달 항목 표시)</div>
+  <div class="chips" id="gchips"></div>
+  <div id="clist"><div class="empty">불러오는 중</div></div>
+  <div class="sec">— 관찰: A형 직전 <small>주봉 RSI 45~50</small></div>
+  <div class="huse"><b>어떻게 읽나</b>실적·거래대금은 통과, 주봉 RSI가 50 아래에서 올라오는 중 · 등급 아님 <span class="prop">제안</span></div>
+  <div id="watch"></div>
+  <div class="sec">— 업종 상대강도 <small>KOSPI 대비</small></div>
+  <div class="chips" id="rschips"></div>
+  <div class="huse"><b>어떻게 읽나</b>업종 수익률 − KOSPI 수익률 · 시총 1,000억 이상 구성 종목 시총가중 · 걸러내기 조건 아님</div>
+  <div id="rsbox"></div>
+</section>
+
+<style>
+.big{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.big span{font:11px var(--mono);color:var(--sub)}
+.big b{display:block;font:800 clamp(24px,7vw,30px)/1.2 var(--mono)}
+.big .row{display:flex;justify-content:space-between;gap:8px;font:13px var(--mono);margin-top:4px}
+.wbar{display:flex;height:14px;border-radius:3px;overflow:hidden;margin-top:12px;background:#1d1d1d}
+.wbar i{display:block;height:100%}
+.leg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;margin-top:6px;font-size:12px}
+.leg span i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.lad{margin-top:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:4px 10px}
+.lr,.lrh{display:grid;grid-template-columns:4px minmax(0,1fr) auto 4.6em 4.6em;gap:8px;align-items:center}
+.lr{padding:8px 0;border-bottom:1px solid #1b1b1b;font-size:13px}.lr:last-child{border:0}
+.lr i{align-self:stretch;border-radius:2px;background:#555}
+.lr b{font:700 14px var(--mono);text-align:right;white-space:nowrap}
+.lr span.n{font-size:12px;text-align:right;white-space:nowrap}
+.lr small{display:block;color:var(--sub);font-size:11px}
+.lrh{font:10.5px var(--mono);color:var(--sub);padding:6px 0 2px}
+.form label{display:block;font-size:12px;color:var(--sub);margin-top:10px}
+.form input{width:100%;padding:10px 12px;border-radius:6px;border:1px solid #333;background:var(--panel);font-size:16px;font-family:var(--mono)}
+.form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.form h3{margin:18px 0 0;font:800 14px var(--mono);color:var(--amber)}
+</style>
+<section id="v-inv" class="hidden">
+  <div id="pfbox"></div>
+  <div class="sec">— 매도 전략 요약</div>
+  <div class="huse"><b>어떻게 읽나</b>Loss Cut = 1차 지지 −0.5%, 일봉 종가 이탈 기준 <span class="prop">제안</span> · 평단보다 낮은 매도가는 익절이 아니라 손실 축소 구간</div>
+  <div class="scroll"><table id="stab"></table></div>
+  <div class="sec">— 종목별 상세</div>
+  <div class="chips" id="hchips"></div>
+  <div id="hbox"></div>
+  <p class="cc" style="margin-top:14px">보유 수량·평단·예수금은 이 기기 브라우저에만 저장 · 저장소에 올라가지 않음 · 보유 종목 목록 변경은 config.json</p>
+</section>
+
+<section id="v-log" class="hidden">
+  <div class="sec">— 등급별 성과</div>
+  <div class="huse"><b>어떻게 읽나</b>후보에 오른 날 종가에 샀다고 가정 · 10거래일 안에 TP1과 손절 중 먼저 닿은 쪽 · 5·10일 뒤 종가 수익률 · 수수료 미반영</div>
+  <div id="lsum"></div>
+  <div class="sec">— 최근 신호</div>
+  <div class="scroll" id="lrows"></div>
+</section>
+
+<section id="v-rule" class="hidden">
+  <div class="sec">— 계산 규칙</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>단계</th><th>규칙</th><th>근거</th></tr></thead><tbody id="rules"></tbody></table></div>
+
+  <div class="sec">— 기존 기준과 다른 점 <small>12/8 점검</small></div>
+  <div class="huse"><b>출처</b>기존 = 메모·12/4 대화·JP INVESTMENT 코드 · 명세 = ChatGPT 요구사항 문서</div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>항목</th><th>기존</th><th>이 사이트(명세)</th><th>판정</th></tr></thead>
+    <tbody>
+    <tr><td>스윙 RSI 봉</td><td>일봉 RSI(14)</td><td>주봉 RSI(셋업) + 일봉 Signal(6) 돌파(트리거)</td><td class="a">조합</td></tr>
+    <tr><td>RSI 기준선</td><td>Signal(6), 확정값</td><td>주봉은 50선(명세 잠정), 일봉 트리거는 Signal(6)</td><td class="a">조합</td></tr>
+    <tr><td>선별 순서</td><td>수급 → 매크로 테마 → 캔들·RSI → 추세추종</td><td>실적 → 거래대금 → A/C형 → 타점 → 등급</td><td class="u">다름</td></tr>
+    <tr><td>실적 필터</td><td>스윙엔 없음</td><td>매출·영업이익·OPM 전년 동기 대비 모두 개선</td><td class="u">다름</td></tr>
+    <tr><td>테마·뉴스</td><td>테마별 핵심 재료 표시</td><td>없음</td><td class="a">빠짐</td></tr>
+    <tr><td>손절</td><td>장 시작 때 스탑로스</td><td>지지선 이탈, 일봉 종가 기준</td><td class="u">일부 다름</td></tr>
+    <tr><td>목표·손익비</td><td>정한 적 없음</td><td>TP1 +10% · TP2 +20% · 2R 이상</td><td class="a">신규</td></tr>
+    <tr><td>장기 투자</td><td>시나리오 기반 진입·이탈 · 1/3 분할 익절</td><td>없음</td><td class="a">빠짐</td></tr>
+    <tr><td>수급</td><td>외국인 &gt; 기관 &gt; 프로그램 우선</td><td>종목별 수급 미수집(키움 연동 필요)</td><td class="a">미확보</td></tr>
+    </tbody></table></div>
+
+  <div class="sec">— 점검 결과 <small>12/8 데이터</small></div>
+  <ol class="why" style="list-style:none">
+    <li><b class="a">손익비가 좁은 손절로 부풀려짐</b> [사실] A등급 9개 모두 손절 기준이 당일 저가 · 손절폭 ATR(14)의 0.39~0.94배 · ATR 1배로 넓히면 2R 이상 6개 → 카드마다 'ATR 손절 시 R' 함께 표시</li>
+    <li><b class="a">저항 정의가 결과를 바꿈</b> [사실] 이미 넘어선 옛 고점까지 치면 A 2개, 아직 못 넘은 고점만 치면 A 9개 → 이 사이트는 '아직 못 넘은 스윙 고점' 사용</li>
+    <li><b class="a">급락 후 반등 쏠림</b> [추론] +10%·2R 조건은 직전 고점에서 크게 빠진 종목을 고르기 쉬움 · 12/8 A 9개 중 8개의 TP1이 12/1~12/4 고점</li>
+    <li><b class="a">업종 상대강도</b> [추론] 걸러내기 조건으로 쓰면 소외 성장주가 빠짐 → 그래프로만 표시</li>
+    <li><b class="a">시세 출처</b> [사실] 네이버 차트 종가가 KRX 정규장 종가와 다를 수 있음(샘씨엔에스 12/8: 12,880 vs 12,900)</li>
+  </ol>
+
+  <div class="sec">— 데이터 출처</div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>데이터</th><th>출처</th><th>상태</th></tr></thead>
+    <tbody>
+    <tr><td>국내 일봉·주봉·분기 실적</td><td>JP INVESTMENT(my-market)가 매일 수집한 네이버 증권 데이터</td><td class="g">사용 중</td></tr>
+    <tr><td>종목 목록·업종·지수</td><td>my-market krmkt.json</td><td class="g">사용 중</td></tr>
+    <tr><td>미국 보유종목 일봉</td><td>Yahoo 일봉(비공식)</td><td class="g">사용 중</td></tr>
+    <tr><td>환율 · 미국 공매도</td><td>my-market rates.json · squeeze.json</td><td class="g">사용 중</td></tr>
+    <tr><td>종목별 투자자 수급</td><td>키움 REST API(고정 IP 필요)</td><td class="a">미수집</td></tr>
+    <tr><td>보유 잔고</td><td>직접 입력(이 기기에만 저장)</td><td class="a">수동</td></tr>
+    </tbody></table></div>
+</section>
+</main>
+
+<style>
+#win{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.winhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line);font:800 15px var(--mono);color:var(--amber)}
+.winhead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{border:1px solid #333;background:none;border-radius:6px;width:44px;height:44px;font-size:18px}
+#winbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(30px + env(safe-area-inset-bottom))}
+.fig{position:relative;height:330px;margin-top:8px;background:#0d0d0d;border:1px solid var(--line);border-radius:6px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.figleg{display:flex;flex-wrap:wrap;gap:4px 12px;font:11px var(--mono);color:var(--sub);margin-top:6px}
+.figleg i{display:inline-block;width:12px;height:0;border-top:2px dashed;vertical-align:middle;margin-right:4px}
+</style>
+<div id="win" class="hidden" role="dialog" aria-modal="true"><div class="winhead"><span id="wtitle"></span><button class="x" id="wclose" aria-label="닫기">✕</button></div><div id="winbody"></div></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f = (n, dg = 0) => n == null || isNaN(n) ? "–" : Number(n).toLocaleString("ko-KR", {minimumFractionDigits: dg, maximumFractionDigits: dg});
+const pc = (n, dg = 1) => n == null || isNaN(n) ? "–" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(dg) + "%";
+const pp = (n, dg = 2) => n == null || isNaN(n) ? "–" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(dg) + "%p";
+const r1 = v => v == null || isNaN(v) ? "–" : Number(v).toFixed(1);
+const cl = n => n > 0 ? "u" : n < 0 ? "d" : "";
+const md = s => s ? `${+s.slice(4, 6)}/${+s.slice(6, 8)}` : "–";
+const qn = q => { if (!q) return ""; const m = +q.slice(4); return m % 3 === 0 ? `${m / 3}Q${q.slice(2, 4)}` : `${q.slice(2, 4)}.${q.slice(4)}`; };
+const pct = (a, b) => (a / b - 1) * 100;
+const store = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+let D = null, ALL = null;
+
+/* ---------- 탭 ---------- */
+const TABS = ["scr", "inv", "log", "rule"];
+function show(t) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  TABS.forEach(k => $("#v-" + k).classList.toggle("hidden", k !== t));
+  store.set("jps_tab", t); window.scrollTo(0, 0);
+}
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => show(b.dataset.t)));
+{ const t = store.get("jps_tab", "scr"); if (TABS.includes(t)) show(t); }
+
+/* ---------- 차트 ---------- */
+const LC = {e: "#ffb000", stop: "#e6e6e6", tp: "#9be39b", sup: "#7a7a7a", avg: "#ffb000"};
+function drawChart(box, s, mode, levels, us) {
+  const svg = box.querySelector("svg");
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight; if (!W) return;
+    const bars = mode === "d" ? s.d : s.w, r = mode === "d" ? s.dr : s.wr, sg = mode === "d" ? s.ds : s.ws;
+    const n = bars.length, padR = W < 340 ? 70 : 80, padL = 6, top = 8, pH = 176, vT = 192, vH = 30, rT = 258, rH = 62, dg = us ? 2 : 0;
+    const lo = Math.min(...bars.map(b => b[3])), hi = Math.max(...bars.map(b => b[2]));
+    const inRange = v => v >= lo * 0.8 && v <= hi * 1.25;
+    const lv = (levels || []).filter(l => l.v != null);
+    const vals = [lo, hi, ...lv.filter(l => inRange(l.v)).map(l => l.v)];
+    const mn = Math.min(...vals), mx = Math.max(...vals), span = (mx - mn) || 1;
+    const y = v => top + (mx - v) / span * pH;
+    const step = (W - padL - padR) / n, bw = Math.max(1, Math.min(9, step * 0.62)), x = i => padL + step * (i + 0.5);
+    const vmax = Math.max(...bars.map(b => b[5])) || 1;
+    let g = "";
+    [0, 0.5, 1].forEach(k => { const v = mx - span * k; g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#1c1c1c"/>`; });
+    bars.forEach((b, i) => {
+      const up = b[4] >= b[1], c = up ? "#ff5f56" : "#4da3ff", prov = mode === "w" && s.wprov && i === n - 1, yo = y(b[1]), yc = y(b[4]);
+      g += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(b[2])}" y2="${y(b[3])}" stroke="${c}"${prov ? ' opacity=".55"' : ""}/>`;
+      g += `<rect x="${x(i) - bw / 2}" y="${Math.min(yo, yc)}" width="${bw}" height="${Math.max(1, Math.abs(yc - yo))}" fill="${prov ? "none" : c}" stroke="${c}"${prov ? ' stroke-dasharray="2 2"' : ""}/>`;
+      g += `<rect x="${x(i) - bw / 2}" y="${vT + vH - b[5] / vmax * vH}" width="${bw}" height="${b[5] / vmax * vH}" fill="${up ? "#5a2624" : "#203c5a"}"/>`;
+    });
+    const labs = [];
+    lv.forEach(l => {
+      const ins = inRange(l.v), yy = ins ? y(l.v) : (l.v > mx ? top + 2 : top + pH - 2);
+      if (ins) g += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="${l.c}" stroke-dasharray="${l.dash || "4 3"}" opacity=".9"/>`;
+      labs.push({y: yy, t: (ins ? "" : (l.v > mx ? "↑" : "↓")) + l.t + " " + f(l.v, dg), c: l.c});
+    });
+    [mx, mn].forEach(v => { if (!labs.some(l => Math.abs(l.y - y(v)) < 12)) labs.push({y: y(v) + (v === mx ? 4 : -2), t: f(v, dg), c: "#555"}); });
+    labs.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 11) labs[i].y = labs[i - 1].y + 11;
+    labs.forEach(l => { g += `<rect x="${W - padR + 1}" y="${l.y - 7}" width="${padR - 2}" height="11" fill="#0d0d0d"/><text x="${W - padR + 3}" y="${l.y + 2}" fill="${l.c}" font-size="8.5" font-family="monospace">${esc(l.t)}</text>`; });
+    const ry = v => rT + (100 - v) / 100 * rH;
+    [30, 50, 70].forEach(v => { g += `<line x1="${padL}" x2="${W - padR}" y1="${ry(v)}" y2="${ry(v)}" stroke="${v === 50 ? "#3a3a3a" : "#1c1c1c"}" ${v === 50 ? 'stroke-dasharray="3 3"' : ""}/><text x="${W - padR + 4}" y="${ry(v) + 3}" fill="#555" font-size="9" font-family="monospace">${v}</text>`; });
+    const path = arr => arr.map((v, i) => v == null ? null : `${x(i)},${ry(v)}`).filter(Boolean).join(" ");
+    g += `<polyline points="${path(sg)}" fill="none" stroke="#8a8a8a"/><polyline points="${path(r)}" fill="none" stroke="#ffb000" stroke-width="1.4"/>`;
+    g += `<text x="${padL + 2}" y="${rT - 3}" fill="#8a8a8a" font-size="9.5" font-family="monospace">RSI(14) ${r1(r[n - 1])} · Signal(${mode === "d" ? 6 : 9}) ${r1(sg[n - 1])}${mode === "w" && s.wprov ? " · 마지막 봉 잠정" : ""}</text>`;
+    (W < 360 ? [0, n - 1] : [0, Math.floor(n / 2), n - 1]).forEach(i => { g += `<text x="${Math.min(Math.max(x(i), 14), W - padR - 14)}" y="${vT + vH + 11}" fill="#666" font-size="9.5" font-family="monospace" text-anchor="middle">${md(bars[i][0])}</text>`; });
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  };
+  if (box._ro) box._ro.disconnect();
+  box._ro = new ResizeObserver(draw); box._ro.observe(box); draw();
+}
+const chartBlock = (id, s, legend) => `<div class="chips" data-chart="${id}"><button class="chip on" data-m="d">일봉</button><button class="chip" data-m="w">주봉</button></div>
+  <div class="fig" id="${id}"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="캔들 차트"></svg></div>
+  <div class="figleg">${legend || ""}<span>빨강 양봉 · 파랑 음봉${s.wprov ? " · 주봉 점선 = 이번 주 잠정" : ""}</span></div>`;
+function bindChart(id, s, levels, us) {
+  const box = document.getElementById(id); if (!box) return;
+  drawChart(box, s, "d", levels, us);
+  document.querySelectorAll(`[data-chart="${id}"] .chip`).forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(`[data-chart="${id}"] .chip`).forEach(z => z.classList.toggle("on", z === b));
+    drawChart(box, s, b.dataset.m, levels, us);
+  }));
+}
+const leg = arr => arr.map(([t, c]) => `<span><i style="border-color:${c}"></i>${t}</span>`).join("");
+
+/* ---------- 전체화면 ---------- */
+function openWin(title, html, after) {
+  $("#wtitle").textContent = title; $("#winbody").innerHTML = html; $("#win").classList.remove("hidden");
+  document.body.style.overflow = "hidden"; $("#winbody").scrollTop = 0; if (after) after(); $("#wclose").focus();
+}
+function closeWin() { $("#win").classList.add("hidden"); document.body.style.overflow = ""; }
+$("#wclose").addEventListener("click", closeWin);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeWin(); });
+
+/* ---------- 스크리닝 ---------- */
+const finLine = fi => !fi ? "실적 데이터 없음" : `${qn(fi.q)} 매출 ${fi.sy == null ? "–" : pc(fi.sy)} · 영업이익 ${fi.turn ? "흑자전환" : pc(fi.oy)} · OPM ${pp(fi.dm)} (전년 동기 대비)`;
+function patLine(c) {
+  const out = [];
+  if (c.A && c.A.ok) out.push(`A형: 주봉 RSI 50 상향 ${md(c.A.wk)}주${c.A.prov ? "(잠정)" : ""} · 직전 13주 저점 ${r1(c.A.low)} · 현재 ${r1(c.wrsi_c)}(완료)/${r1(c.wrsi)}(잠정)${c.A.pdip ? " · 이번 주 잠정 50 하회" : ""}`);
+  if (c.C && c.C.ok) out.push(`C형: ${md(c.C.box_dt)} 고점 ${f(c.C.box)} 박스 상단 ${md(c.C.brk)} 돌파 · 거래대금 ${c.C.tvx}배 · 상단 대비 ${pc(c.C.ext)}`);
+  return out.join(" / ");
+}
+const promote = fl => /손절폭/.test(fl) ? "지지선이 진입가 12% 안으로 올라오면 재계산" : /TP1 상승여력/.test(fl) ? "가장 가까운 저항까지 +10% 이상 되는 눌림 가격에서 재계산" : /손익비/.test(fl) ? "진입가가 낮아지거나 지지가 올라와 2R 충족 시" : /TP2/.test(fl) ? "TP2 근거 고점(+20% 이상) 확인 시" : "근거 확보 시";
+const eTxt = lv => lv.e ? (lv.e[0] === lv.e[1] ? f(lv.e[1]) : `${f(lv.e[0])}~${f(lv.e[1])}`) : "–";
+function cardHTML(c, i) {
+  const lv = c.lv, warn = [];
+  if (lv.satr != null && lv.satr < 1) warn.push(`손절폭 ATR ${lv.satr}배`);
+  if (c.A && c.A.pdip) warn.push("잠정 주봉 RSI 50 하회");
+  if (c.tv20 < 100) warn.push(`거래대금 ${f(c.tv20)}억`);
+  return `<div class="card" tabindex="0" data-i="${i}">
+   <div class="ch"><span class="gb ${c.g}">${c.g}</span><div><div class="cn">${esc(c.n)}</div><div class="cc">${c.c} · ${esc(c.sec)} · ${esc(c.kind)}형</div></div>
+   <div class="cp">${f(c.close)}<small class="${cl(c.chg)}">${pc(c.chg, 2)}</small></div></div>
+   <div class="lvl"><div>진입${lv.e && lv.e[0] !== lv.e[1] ? "(구간)" : ""}<b>${eTxt(lv)}</b></div><div>손절<b>${f(lv.stop)}</b></div><div>TP1 ${lv.up1 != null ? pc(lv.up1) : ""}<b>${f(lv.tp1)}</b></div><div>TP2 ${lv.up2 != null ? pc(lv.up2) : ""}<b>${f(lv.tp2)}</b></div></div>
+   <div class="kv"><span>R(TP1)</span><b class="${(lv.r1 || 0) >= 2 ? "a" : ""}">${lv.r1 ?? "–"}R</b><span>ATR 손절 시</span><b>${lv.r_atr ?? "–"}R</b>
+     <span>주봉 RSI</span><b>${r1(c.wrsi_c)} / ${r1(c.wrsi)}</b><span>거래대금 배율</span><b>${c.tvx ?? "–"}배</b>
+     <span>5일 초과수익</span><b class="${cl(c.rs5)}">${pp(c.rs5)}</b><span>트리거</span><b class="${c.trig ? "a" : "s"}">${c.trig ? "발생" : "대기"}</b></div>
+   <ul class="why"><li>${esc(finLine(c.fin))}</li><li>${esc(patLine(c))}</li>${c.fails.length ? `<li class="fail">미달: ${esc(c.fails.join(" · "))}</li>` : `<li>TP1 ${esc(lv.tp1_b)} · 손절 ${esc(lv.stop_b)}</li>`}</ul>
+   ${warn.length ? `<div style="margin-top:6px">${warn.map(w => `<span class="tag w">${esc(w)}</span>`).join("")}</div>` : ""}</div>`;
+}
+function candDetail(c) {
+  const lv = c.lv, lvls = [], fi = c.fin, pf = store.get("jps_pf", {}), cash = +(pf.cash_krw || 0);
+  if (lv.e) lvls.push({v: lv.e[1], t: "진입", c: LC.e, dash: "1 0"});
+  if (lv.stop) lvls.push({v: lv.stop, t: "손절", c: LC.stop});
+  if (lv.tp1) lvls.push({v: lv.tp1, t: "TP1", c: LC.tp});
+  if (lv.tp2) lvls.push({v: lv.tp2, t: "TP2", c: LC.tp, dash: "2 3"});
+  const qty = lv.e && cash ? Math.floor(cash / lv.e[1]) : null;
+  const ft = fi ? `<table><tr><th>${qn(fi.qb)} → ${qn(fi.q)}</th><th class="n">전년</th><th class="n">최근</th><th class="n">변화</th><th>판정</th></tr>
+    <tr><td>매출(억)</td><td class="n">${f(fi.s[0])}</td><td class="n">${f(fi.s[1])}</td><td class="n ${cl(fi.sy)}">${pc(fi.sy)}</td><td>${fi.ok[0] ? "통과" : "탈락"}</td></tr>
+    <tr><td>영업이익(억)</td><td class="n">${f(fi.o[0])}</td><td class="n">${f(fi.o[1])}</td><td class="n ${cl(fi.oy)}">${fi.turn ? "흑전" : pc(fi.oy)}</td><td>${fi.ok[1] ? "통과" : "탈락"}</td></tr>
+    <tr><td>OPM</td><td class="n">${fi.m[0]}%</td><td class="n">${fi.m[1]}%</td><td class="n ${cl(fi.dm)}">${pp(fi.dm)}</td><td>${fi.ok[2] ? "통과" : "탈락"}</td></tr></table>` : "";
+  const html = `<div class="huse" style="margin-top:12px"><b>${c.g}등급</b>${esc(c.kind)}형 · ${esc(c.sec)} · 시총 ${f(c.mv)}억 · 종가 ${f(c.close)} (${pc(c.chg, 2)})</div>
+  ${chartBlock("cfig", c.s, leg([["진입", LC.e], ["손절", LC.stop], ["TP1·TP2", LC.tp]]))}
+  <div class="sec">— 타점</div>
+  <table><tr><th>항목</th><th class="n">가격</th><th class="n">진입 상단 대비</th><th>근거</th></tr>
+   <tr><td>진입</td><td class="n">${eTxt(lv)}</td><td class="n">—</td><td>${c.use === "C" && lv.e && lv.e[0] !== lv.e[1] ? "박스 상단 리테스트 구간" : "기준일 종가"}</td></tr>
+   <tr><td>손절</td><td class="n">${f(lv.stop)}</td><td class="n d">${lv.stop_pct != null ? "−" + lv.stop_pct + "%" : "–"}</td><td>${esc(lv.stop_b || "")} · 일봉 종가 기준</td></tr>
+   <tr><td>TP1</td><td class="n">${f(lv.tp1)}</td><td class="n u">${pc(lv.up1)}</td><td>${esc(lv.tp1_b || lv.why || "")}</td></tr>
+   <tr><td>TP2</td><td class="n">${f(lv.tp2)}</td><td class="n u">${pc(lv.up2)}</td><td>${esc(lv.tp2_b || "근거 고점 없음")}</td></tr></table>
+  <div class="kv"><span>R(TP1)</span><b>${lv.r1 ?? "–"}R</b><span>R(TP2)</span><b>${lv.r2 ?? "–"}R</b><span>ATR(14)</span><b>${f(c.atr)}</b><span>손절폭/ATR</span><b>${lv.satr ?? "–"}배</b>
+   <span>원화 예수금 기준</span><b>${qty == null ? "예수금 미입력" : f(qty) + "주"}</b><span>손절 시 손실</span><b class="d">${qty ? "−" + f(qty * (lv.e[1] - lv.stop)) + "원" : "–"}</b></div>
+  <div class="huse"><b>트리거</b>${esc(c.trig_t)} · 기준일 ${c.trig ? "발생" : "미발생"} (일봉 RSI ${r1(c.drsi)} / Signal(6) ${r1(c.dsig)})</div>
+  <div class="huse"><b class="o">주의</b>수수료·슬리피지·호가 미반영 · 갭하락 시 손절가 체결 안 될 수 있음</div>
+  ${c.fails.length ? `<div class="sec">— 승격 조건</div><ul class="why">${c.fails.map(x => `<li><span class="fail">${esc(x)}</span> → ${esc(promote(x))}</li>`).join("")}</ul>` : ""}
+  <div class="sec">— 실적 Gate</div>${ft}
+  <div class="sec">— 근거 3줄</div>
+  <ul class="why"><li>${esc(finLine(fi))}</li><li>${esc(patLine(c))}</li><li>거래대금 20일 평균 ${f(c.tv20)}억 · 당일 ${c.tvx}배 · 5일 시장 대비 ${pp(c.rs5)}</li></ul>`;
+  openWin(`${c.n} ${c.c}`, html, () => bindChart("cfig", c.s, lvls));
+}
+function renderScr() {
+  const m = D.meta, k = m.cnt, cs = D.cands, gs = {S: k.gS || 0, A: k.gA || 0, B: k.gB || 0};
+  $("#stats").innerHTML = `<div class="st"><span>기준 거래일</span><b>${md(m.asof)}</b><i>KOSPI ${pc(m.kospi[1], 2)}</i></div>
+   <div class="st"><span>S · A · B</span><b><span class="a">${gs.S}</span>·${gs.A}·${gs.B}</b><i>등급 ${gs.S + gs.A + gs.B}종목</i></div>
+   <div class="st"><span>실제 검증</span><b>${f(k.px_ok)}</b><i>대상 ${f(m.universe)}</i></div>`;
+  const F = [
+    ["유니버스", m.universe, "시총 1,000억 이상 · 우선주·스팩 제외"],
+    ["시세 최신", k.px_ok, `지연 ${k.px_stale || 0}종목은 판정 제외(데이터 미확보)`],
+    ["① 실적 Gate 통과", k.g1_pass, `탈락 ${k.g1_fail || 0} · 미검증 ${k.g1_nodata || 0}`],
+    ["② 거래대금·과열 통과", k.g2_pass, `20일 평균 ${m.prop.min_tv20_eok}억 미만 ${k.illiq || 0} · 5일 +${m.prop.hot_ret5}% 초과 ${k.hot || 0} · 이력 부족 ${k.w_short || 0}`],
+    ["③ A형 또는 C형", cs.length, `A형 ${k.patA || 0} · C형 ${k.patC || 0} · 패턴 없음 ${k.nopat || 0}`],
+    ["④ 타점 충족(S+A)", gs.S + gs.A, `B ${gs.B} = 패턴은 맞지만 손절폭·상승여력·손익비 미달`],
+  ];
+  $("#fun").innerHTML = F.map(([t, n, s]) => `<div class="fr"><span>${t}</span><b>${f(n)}</b><div class="bar"><i style="width:${Math.max(1.5, (n || 0) / m.universe * 100)}%"></i></div><small>${s}</small></div>`).join("");
+  let gf = "all";
+  const draw = () => {
+    $("#gchips").innerHTML = [["all", `전체 ${cs.length}`], ["S", `S ${gs.S}`], ["A", `A ${gs.A}`], ["B", `B ${gs.B}`]].map(([v, t]) => `<button class="chip${gf === v ? " on" : ""}" data-g="${v}">${t}</button>`).join("");
+    const list = cs.map((c, i) => [c, i]).filter(([c]) => gf === "all" || c.g === gf);
+    $("#clist").innerHTML = list.length ? list.map(([c, i]) => cardHTML(c, i)).join("") : `<div class="empty">${gf === "all" ? "" : gf + "등급 "}0종목 · 숫자를 맞추려 억지로 채우지 않음</div>`;
+    $("#ccount").textContent = `${cs.length}종목`;
+  };
+  $("#gchips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) { gf = b.dataset.g; draw(); } });
+  $("#clist").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) candDetail(cs[+c.dataset.i]); });
+  $("#clist").addEventListener("keydown", e => { const c = e.target.closest(".card"); if (c && e.key === "Enter") candDetail(cs[+c.dataset.i]); });
+  draw();
+  $("#watch").innerHTML = D.watch.length ? `<table><tr><th>종목</th><th class="n">종가</th><th class="n">주봉 RSI</th><th>일봉 신호</th></tr>${D.watch.map(w => `<tr><td>${esc(w.n)}<div class="cc">${esc(w.sec)}</div></td><td class="n">${f(w.close)}<div class="cc ${cl(w.chg)}">${pc(w.chg, 2)}</div></td><td class="n">${r1(w.wrsi_c)} → ${r1(w.wrsi)}</td><td>${w.dcross ? '<span class="tag k">RSI×Sig(6) 돌파</span>' : '<span class="s">—</span>'}</td></tr>`).join("")}</table>` : `<div class="empty">해당 없음</div>`;
+  let rm = store.get("jps_rs", "rs5");
+  const rdraw = () => {
+    $("#rschips").innerHTML = [["rs5", "5일 초과수익"], ["rs1", "1일 초과수익"], ["r5", "5일 등락률"], ["r1", "1일 등락률"]].map(([v, t]) => `<button class="chip${rm === v ? " on" : ""}" data-r="${v}">${t}</button>`).join("");
+    const sx = [...D.sectors].sort((a, b) => b[rm] - a[rm]), pick = sx.length > 16 ? [...sx.slice(0, 8), ...sx.slice(-8)] : sx;
+    const mx = Math.max(...pick.map(s => Math.abs(s[rm]))) || 1;
+    $("#rsbox").innerHTML = pick.map((s, i) => `${i === 8 && sx.length > 16 ? '<div class="cc" style="padding:4px 0">… 하위 8</div>' : ""}<div class="rs"><span class="nm">${esc(s.n)} <span class="s">${s.k}</span></span><span class="tr"><i style="${s[rm] >= 0 ? `left:50%;width:${s[rm] / mx * 50}%;background:var(--up)` : `right:50%;width:${-s[rm] / mx * 50}%;background:var(--down)`}"></i></span><b class="${cl(s[rm])}">${rm.startsWith("rs") ? pp(s[rm]) : pc(s[rm], 2)}</b></div>`).join("") +
+      `<div class="cc" style="margin-top:6px">KOSPI 1일 ${pc(D.meta.kospi[1], 2)} · 5일(${md(D.meta.d5)}→${md(D.meta.asof)}) ${pc(D.meta.kospi[2], 2)} · 업종명 옆 숫자 = 구성 종목 수</div>`;
+  };
+  $("#rschips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) { rm = b.dataset.r; store.set("jps_rs", rm); rdraw(); } });
+  rdraw();
+  const P = m.prop;
+  const R = [
+    ["① 실적", "최근 분기 vs 전년 동기: 매출 증가 · 영업이익 증가 또는 흑자전환 · OPM 개선 모두", "명세 확정"],
+    ["② 거래대금", `20일 평균(종가×거래량 근사) ${P.min_tv20_eok}억 원 이상`, "제안"],
+    ["② 과열", `최근 5거래일 +${P.hot_ret5}% 초과 제외`, "제안"],
+    ["③ A형", `완료 주봉 RSI가 최근 ${P.a_lookback_w}주 안에 50 상향 돌파 후 50 위 유지 · 직전 13주 RSI 저점 ≤ ${P.a_low_rsi} · 현재 ≤ ${P.a_max_rsi}`, "50선은 명세 잠정 · 나머지 제안"],
+    ["③ C형", `최근 5일 안 직전 ${P.c_box_days}거래일 고점 돌파 · 돌파일 거래대금 ${P.c_vol_x}배 이상 · 상단 대비 +${P.c_ext}% 이내`, "제안"],
+    ["④ 손절", `최근 20거래일 스윙 저점(±3일, 이후 깨지지 않은 것) −${P.stop_buf}% · 손절폭 ${P.max_stop_pct}% 이내`, "제안"],
+    ["④ 목표", "아직 넘지 못한 스윙 고점(일봉 ±5일·주봉 ±2주) 중 가장 가까운 것 = TP1, 그 위 3% 이상 = TP2 · 역산 금지", "명세 원칙 + 정의는 제안"],
+    ["④ 기준", "TP1 +10% · TP2 +20% · TP1 2R 이상 · 진입 구간은 상단 기준", "명세 확정"],
+    ["트리거", "A형: 일봉 RSI(14)가 Signal(6) 상향 돌파 + 양봉 · C형: 돌파 당일 또는 리테스트 양봉", "기존 스윙 신호 재사용 · 제안"],
+    ["RSI", "Wilder RSI(14) · 주봉은 일봉을 주 단위로 다시 묶음(첫날 시가·최고·최저·마지막 종가·거래량 합) · 금요일 전 마지막 주봉은 잠정", "명세 확정"],
+    ["보유 레벨", "1차 지지 = 최근 5거래일 최저 · 1차 매도 = 최근 5거래일 고가 중 현재가+1% 위 최저 · 2차 지지 = 최근 8주 주봉 저가 · 2차 매도 = 최근 4주 주봉 고가", "제안"],
+  ];
+  $("#rules").innerHTML = R.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${r[2].includes("제안") ? `<span class="prop">${r[2]}</span>` : r[2]}</td></tr>`).join("");
+}
+
+/* 종목 검사 */
+const STG = ["실적", "거래대금", "A/C형", "타점", "트리거"];
+async function loadAll() { if (ALL) return ALL; const r = await fetch("all.json", {cache: "no-store"}); ALL = (await r.json()).rows; return ALL; }
+$("#q").addEventListener("input", async e => {
+  const q = e.target.value.trim().toLowerCase(); if (!q) { $("#sug").innerHTML = ""; return; }
+  try { await loadAll(); } catch (er) { $("#sug").innerHTML = `<div class="cc" style="padding:8px">불러오지 못함</div>`; return; }
+  const hits = ALL.filter(x => x.n.toLowerCase().includes(q) || x.c.includes(q)).slice(0, 6);
+  $("#sug").innerHTML = hits.map(x => `<button data-c="${x.c}"><span>${esc(x.n)}</span><span class="cc">${x.c}</span></button>`).join("") || `<div class="cc" style="padding:8px">시총 1,000억 이상 종목에서 못 찾음</div>`;
+});
+$("#sug").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const x = ALL.find(z => z.c === b.dataset.c); $("#sug").innerHTML = ""; $("#q").value = x.n;
+  $("#chk").innerHTML = `<div class="chk"><div class="ch"><div><div class="cn">${esc(x.n)}</div><div class="cc">${x.c} · ${esc(x.sec)}</div></div><div class="cp">${f(x.close)}<small class="${cl(x.chg)}">${pc(x.chg, 2)}</small></div></div>
+    <div class="steps">${STG.map((t, i) => `<i class="${i < x.st ? "on" : ""}" title="${t}"></i>`).join("")}</div>
+    <div class="cc">${STG.map((t, i) => (i < x.st ? "✓ " : "· ") + t).join("  ")}</div>
+    <div class="huse"><b>${x.st}/5단계</b>${esc(x.why)}</div>
+    <div class="kv"><span>실적</span><b>${x.g1 === "pass" ? "통과" : x.g1 === "fail" ? "탈락" : "미검증"}</b><span>거래대금</span><b>${f(x.tv20)}억</b><span>주봉 RSI</span><b>${r1(x.wrsi_c)} / ${r1(x.wrsi)}</b><span>일봉 RSI·Sig</span><b>${r1(x.drsi)} / ${r1(x.dsig)}</b></div>
+    <ul class="why"><li>${esc(finLine(x.fin))}</li>${x.dcross ? "<li>일봉 RSI가 Signal(6) 상향 돌파(기존 스윙 신호)</li>" : ""}</ul></div>`;
+});
+
+/* ---------- 보유종목 ---------- */
+const COLS = ["#ffb000", "#b98200", "#6e4f00", "#4a3a10", "#2f2a20", "#3a3a3a"];
+function pfCalc() {
+  const pf = store.get("jps_pf", {}), fx = D.meta.fx ? D.meta.fx.price : null, rows = [];
+  for (const [c, h] of Object.entries(D.hold_kr)) { const p = pf[c] || {}; rows.push({c, n: h.n, us: false, q: +p.q || 0, avg: +p.avg || null, close: h.close, val: (+p.q || 0) * h.close, sec: h.sec}); }
+  for (const [t, h] of Object.entries(D.hold_us)) { const p = pf[t] || {}; const v = fx ? (+p.q || 0) * h.close * fx : null;
+    rows.push({c: t, n: t, us: true, q: +p.q || 0, avg: +p.avg || null, avgk: +p.avgk || null, close: h.close, val: v, sec: "미국 주식"}); }
+  rows.forEach(r => { if (!r.q) return; const cost = r.us ? (r.avgk ? r.q * r.avgk : r.avg && fx ? r.q * r.avg * fx : null) : (r.avg ? r.q * r.avg : null);
+    r.cost = cost; r.approx = r.us && !r.avgk && r.avg; r.pnl = cost != null && r.val != null ? r.val - cost : null; r.ret = r.pnl != null ? r.pnl / cost * 100 : null; });
+  const cash = (+pf.cash_krw || 0) + (+pf.cash_usdk || 0) + (+pf.cash_etc || 0);
+  return {pf, rows, cash, fx};
+}
+function renderInv() {
+  const {pf, rows, cash, fx} = pfCalc(), held = rows.filter(r => r.q);
+  const tot = held.reduce((a, r) => a + (r.val || 0), 0) + cash, cost = held.reduce((a, r) => a + (r.cost || 0), 0), pnl = held.reduce((a, r) => a + (r.pnl || 0), 0);
+  if (!held.length) {
+    $("#pfbox").innerHTML = `<div class="big"><span>보유 입력 전</span><b class="s">—</b><div class="row"><span>수량·평단·예수금을 넣으면 평가액·손익·비중 계산</span></div></div><div style="margin-top:10px"><button class="btn p" id="pfedit">보유 입력</button></div>`;
+  } else {
+    const ws = [...held.map(r => [r.n, r.val / tot * 100]), ["현금", cash / tot * 100]];
+    const bySec = {}; held.forEach(r => bySec[r.sec] = (bySec[r.sec] || 0) + r.val / tot * 100);
+    const top = Object.entries(bySec).sort((a, b) => b[1] - a[1])[0];
+    $("#pfbox").innerHTML = `<div class="big"><span>총 평가자산 · 종가×수량 + 예수금${fx ? ` · 환율 ${f(fx, 1)}` : ""}</span><b>${f(tot)}원</b>
+      <div class="row"><span>평가손익</span><span class="${cl(pnl)}">${pnl < 0 ? "−" : "+"}${f(Math.abs(pnl))}원 (${pc(cost ? pnl / cost * 100 : null, 2)})</span></div>
+      <div class="row"><span>현금</span><span>${f(cash)}원 (${pc(cash / tot * 100, 2).replace("+", "")})</span></div></div>
+      <div class="wbar">${ws.map((w, i) => `<i style="width:${w[1]}%;background:${COLS[Math.min(i, COLS.length - 1)]}"></i>`).join("")}</div>
+      <div class="leg">${ws.map((w, i) => `<span><i style="background:${COLS[Math.min(i, COLS.length - 1)]}"></i>${esc(w[0])} <b class="n">${w[1].toFixed(2)}%</b></span>`).join("")}</div>
+      <p class="huse"><b>집중도</b>${esc(top[0])} ${top[1].toFixed(2)}%${(() => { const s = D.sectors.find(z => z.n === top[0]); return s ? ` · 이 업종 5일 KOSPI 대비 <span class="${cl(s.rs5)}">${pp(s.rs5)}</span>` : ""; })()}</p>
+      <div class="scroll"><table><tr><th>종목</th><th class="n">수량</th><th class="n">평단</th><th class="n">종가</th><th class="n">평가액</th><th class="n">수익률</th></tr>
+      ${held.map(r => `<tr><td>${esc(r.n)}<div class="cc">${r.us ? "USD" : r.c}</div></td><td class="n">${f(r.q)}</td><td class="n">${r.us ? (r.avg ? "$" + f(r.avg, 2) : "–") : f(r.avg)}</td><td class="n">${r.us ? "$" + f(r.close, 2) : f(r.close)}</td><td class="n">${f(r.val)}</td><td class="n ${cl(r.ret)}">${pc(r.ret, 2)}${r.approx ? '<div class="cc">현재 환율 근사</div>' : ""}</td></tr>`).join("")}</table></div>
+      <div class="cc" style="margin-top:4px">종가는 사이트 수집 종가(국내 네이버·미국 Yahoo) · 증권사 화면 평가액과 조금 다를 수 있음</div>
+      <div style="margin-top:10px"><button class="btn" id="pfedit">보유 수정</button></div>`;
+  }
+  $("#pfedit").addEventListener("click", editPf);
+  const all = [...Object.entries(D.hold_kr).map(([c, h]) => [c, h, false]), ...Object.entries(D.hold_us).map(([c, h]) => [c, h, true])];
+  const avgOf = c => { const p = (pf[c] || {}); return +p.avg || null; };
+  $("#stab").innerHTML = `<tr><th>종목</th><th class="n">Loss Cut</th><th class="n">1차 매도</th><th class="n">2차 매도</th><th>평단 대비</th></tr>` +
+    all.map(([c, h, us]) => { const a = avgOf(c), F = v => v == null ? "–" : us ? "$" + f(v, 2) : f(v);
+      const tag = !a ? '<span class="s">평단 미입력</span>' : h.r1 && h.r1[0] < a ? '<span class="d">손실 축소 구간</span>' : `<span class="u">${pc(h.r1 && pct(h.r1[0], a))}${h.r2 ? " · " + pc(pct(h.r2[0], a)) : ""}</span>`;
+      return `<tr><td>${esc(h.n || c)}</td><td class="n">${F(h.lc)}</td><td class="n">${F(h.r1 && h.r1[0])}</td><td class="n">${F(h.r2 && h.r2[0])}</td><td>${tag}</td></tr>`; }).join("") +
+    (D.meta.errs.length ? `<tr><td colspan="5" class="cc">미확보: ${esc(D.meta.errs.join(" · "))}</td></tr>` : "");
+  let hc = store.get("jps_h", all.length ? all[0][0] : null); if (!all.some(a => a[0] === hc) && all.length) hc = all[0][0];
+  const hdraw = () => {
+    $("#hchips").innerHTML = all.map(([c, h]) => `<button class="chip${hc === c ? " on" : ""}" data-h="${c}">${esc(h.n || c)}</button>`).join("");
+    const it = all.find(a => a[0] === hc); if (!it) { $("#hbox").innerHTML = `<div class="empty">보유 종목 없음</div>`; return; }
+    $("#hbox").innerHTML = holdHTML(it[0], it[1], it[2], avgOf(it[0]));
+    bindChart("hfig", it[1].s, holdLevels(it[1], avgOf(it[0])), it[2]);
+  };
+  $("#hchips").onclick = e => { const b = e.target.closest(".chip"); if (b) { hc = b.dataset.h; store.set("jps_h", hc); hdraw(); } };
+  hdraw();
+}
+const holdLevels = (h, avg) => [{v: avg, t: "평단", c: LC.avg, dash: "1 2"}, {v: h.lc, t: "LC", c: LC.stop}, {v: h.r1 && h.r1[0], t: "1차", c: LC.tp}, {v: h.r2 && h.r2[0], t: "2차", c: LC.tp, dash: "2 3"}, {v: h.s2 && h.s2[0], t: "지지", c: LC.sup}];
+function holdHTML(c, h, us, avg) {
+  const F = v => us ? "$" + f(v, 2) : f(v), close = h.close;
+  const rows = [
+    ["2차 매도", h.r2 && h.r2[0], h.r2 && `${md(h.r2[1])} 고가 · 최근 4주 주봉`, LC.tp],
+    ["1차 매도", h.r1 && h.r1[0], h.r1 && `${md(h.r1[1])} 고가 · 최근 5거래일`, LC.tp],
+    ["현재가", close, `${md(h.asof)} 종가`, "#555"],
+    ["평단", avg, "직접 입력", LC.avg],
+    ["1차 지지", h.s1 && h.s1[0], h.s1 && `${md(h.s1[1])} 저가 · 최근 5거래일 최저`, LC.sup],
+    ["Loss Cut", h.lc, "1차 지지 −0.5% · 일봉 종가 이탈 시", "#e6e6e6"],
+    ["2차 지지", h.s2 && h.s2[0], h.s2 && `${md(h.s2[1])} 저가 · 최근 8주 주봉`, LC.sup],
+  ].filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
+  const vsA = v => avg ? pc(pct(v, avg), 2) : "–";
+  const ladder = `<div class="lrh"><span></span><span>구분</span><span>가격</span><span style="text-align:right">현재 대비</span><span style="text-align:right">평단 대비</span></div><div class="lad">${rows.map(r => `<div class="lr"><i style="background:${r[3]}"></i><span>${r[0]}<small>${esc(r[2])}</small></span><b>${F(r[1])}</b><span class="n ${cl(pct(r[1], close))}">${r[0] === "현재가" ? "—" : pc(pct(r[1], close), 2)}</span><span class="n ${avg ? cl(pct(r[1], avg)) : ""}">${r[0] === "평단" ? "—" : vsA(r[1])}</span></div>`).join("")}</div>`;
+  const dy = h.day, wl = h.w_last, wp = h.w_prov, below = avg && h.r2 && h.r2[0] < avg;
+  const sum = [
+    `일봉 RSI ${r1(h.drsi)} / Signal(6) ${r1(h.dsig)}${h.dcross ? " · 상향 돌파(기존 스윙 신호)" : h.drsi > h.dsig ? " · 시그널 위" : " · 시그널 아래"} · 주봉 RSI ${r1(h.wrsi_c)}(완료)${h.wrsi_p != null ? "/" + r1(h.wrsi_p) + "(잠정)" : ""} · Signal(9) ${r1(h.wsig)}`,
+    `종가 ${F(close)} · 20일선 ${F(h.m20)} ${close >= h.m20 ? "위" : "아래"} · 60일선 ${F(h.m60)} ${close >= h.m60 ? "위" : "아래"} · 거래량 20일 평균의 ${h.volx}배`,
+    h.lc ? `일봉 종가 ${F(h.lc)} 미만이면 단기 지지 이탈${avg ? ` · 1차 매도 평단 대비 ${h.r1 ? pc(pct(h.r1[0], avg)) : "–"}${below ? " → 손실 축소 구간" : ""}` : ""}` : "최근 5거래일 저점이 현재가 위라 1차 지지 없음",
+  ];
+  const sh = h.short;
+  return `<div class="huse" style="margin-top:10px"><b>${esc(h.n || c)}</b><span class="n">${F(close)}</span> <span class="${cl(dy.chg)}">${pc(dy.chg, 2)}</span>${avg ? ` · 평단 ${F(avg)} · 평단 대비 <span class="${cl(pct(close, avg))}">${pc(pct(close, avg), 2)}</span>` : " · 평단 미입력"}</div>
+  <div class="sec">— 수급</div>
+  ${us ? (sh ? `<div class="kv"><span>공매도 잔고</span><b>${f(sh.si / 1e6, 1)}백만주</b><span>직전 대비</span><b class="${cl(sh.sichg)}">${pc(sh.sichg * 100)}</b><span>숏커버 일수</span><b>${(+sh.dtc).toFixed(2)}일</b><span>일별 공매도 비중</span><b>${(sh.svr * 100).toFixed(1)}%</b></div><div class="cc" style="margin-top:4px">FINRA 잔고 기준일 ${esc(sh.si_date)} · Reg SHO ${esc(sh.regsho_date)} · 미국은 투자자별 확정 순매수 통계 없음</div>` : `<div class="miss"><b>미확보</b> 공매도 데이터 없음</div>`)
+     : `<div class="miss"><b>미확보</b> 종목별 개인·외국인·기관·프로그램 순매수 · 키움 REST 수집 연결 후 표시</div>`}
+  <div class="sec">— 일봉 · 주봉</div>
+  ${chartBlock("hfig", h.s, leg([["평단", LC.avg], ["LC", "#e6e6e6"], ["1차·2차 매도", LC.tp], ["2차 지지", LC.sup]]))}
+  <table><tr><th>구분</th><th>캔들</th><th class="n">시·고·저·종</th></tr>
+   <tr><td>일봉 ${md(dy.dt)}</td><td>${dy.dir} · 몸통 ${dy.body}% · 윗꼬리 ${dy.uw}% · 아래꼬리 ${dy.lw}% · 갭 ${pc(dy.gap, 2)}</td><td class="n">${F(dy.o)}<br>${F(dy.h)}<br>${F(dy.l)}<br>${F(dy.c)}</td></tr>
+   <tr><td>완료 주봉 ${md(wl.dt)}</td><td>${wl.dir} · 몸통 ${wl.body}% · 윗꼬리 ${wl.uw}% · 아래꼬리 ${wl.lw}% · 주간 ${pc(wl.chg, 2)}</td><td class="n">${F(wl.o)}<br>${F(wl.h)}<br>${F(wl.l)}<br>${F(wl.c)}</td></tr>
+   ${wp ? `<tr><td>잠정 주봉 ${md(wp.dt)}</td><td>${wp.dir} 진행 중 · 아래꼬리 ${wp.lw}% · 주간 ${pc(wp.chg, 2)}</td><td class="n">${F(wp.o)}<br>${F(wp.h)}<br>${F(wp.l)}<br>${F(wp.c)}</td></tr>` : ""}</table>
+  <div class="kv"><span>주봉 추세</span><b>${esc(h.trend_w)}</b><span>20일 평균 거래량</span><b>${f(h.v20)}</b></div>
+  <div class="sec">— 매도 전략</div>${ladder}
+  ${below ? `<div class="huse"><b class="o">손실 축소 구간</b>매도 가격이 평단보다 낮아 익절이 아님</div>` : ""}
+  <div class="sec">— 종합</div><ul class="why">${sum.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
+}
+function editPf() {
+  const pf = store.get("jps_pf", {});
+  const v = (c, k) => esc((pf[c] || {})[k] ?? "");
+  const kr = Object.entries(D.hold_kr).map(([c, h]) => `<h3>${esc(h.n)} <span class="cc">${c}</span></h3><div class="two"><label>수량(주)<input inputmode="numeric" data-c="${c}" data-k="q" value="${v(c, "q")}"></label><label>평단(원)<input inputmode="decimal" data-c="${c}" data-k="avg" value="${v(c, "avg")}"></label></div>`).join("");
+  const us = Object.keys(D.hold_us).map(t => `<h3>${esc(t)}</h3><div class="two"><label>수량(주)<input inputmode="numeric" data-c="${t}" data-k="q" value="${v(t, "q")}"></label><label>평단($)<input inputmode="decimal" data-c="${t}" data-k="avg" value="${v(t, "avg")}"></label></div><label>원화 환산 평단(원, 선택) · 증권사 화면의 원화 취득단가<input inputmode="decimal" data-c="${t}" data-k="avgk" value="${v(t, "avgk")}"></label>`).join("");
+  openWin("보유 입력", `<div class="form">${kr}${us}<h3>현금</h3><label>원화 예수금(원)<input inputmode="numeric" data-k="cash_krw" value="${esc(pf.cash_krw ?? "")}"></label><label>외화 예수금 원화 환산(원)<input inputmode="numeric" data-k="cash_usdk" value="${esc(pf.cash_usdk ?? "")}"></label><label>기타 예수금(ISA 등, 원)<input inputmode="numeric" data-k="cash_etc" value="${esc(pf.cash_etc ?? "")}"></label>
+    <p class="cc" style="margin-top:12px">이 기기 브라우저에만 저장 · 저장소·서버로 보내지 않음 · 브라우저 데이터를 지우면 함께 지워짐</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn p" id="pfsave">저장</button><button class="btn" id="pfclear">모두 지우기</button></div></div>`, () => {
+    $("#pfsave").addEventListener("click", () => {
+      const out = {};
+      document.querySelectorAll("#winbody input").forEach(i => { const val = i.value.replace(/[, ]/g, ""); if (val === "" || isNaN(+val)) return; if (i.dataset.c) (out[i.dataset.c] = out[i.dataset.c] || {})[i.dataset.k] = +val; else out[i.dataset.k] = +val; });
+      store.set("jps_pf", out); closeWin(); renderInv();
+    });
+    $("#pfclear").addEventListener("click", () => { store.set("jps_pf", {}); closeWin(); renderInv(); });
+  });
+}
+
+/* ---------- 성과 ---------- */
+async function renderLog() {
+  let L;
+  try { const r = await fetch("log.json", {cache: "no-store"}); L = await r.json(); } catch (e) { $("#lsum").innerHTML = `<div class="empty">기록을 불러오지 못함</div>`; return; }
+  const rs = L.rows || [];
+  const grp = g => { const xs = rs.filter(r => g === "전체" || r.g === g), done = xs.filter(r => r.hit || (r.days || 0) >= 10);
+    const tp = done.filter(r => r.hit === "TP1").length, sl = done.filter(r => r.hit === "손절").length;
+    const avg = k => { const v = xs.map(r => r[k]).filter(z => z != null); return v.length ? [v.reduce((a, b) => a + b, 0) / v.length, v.filter(z => z > 0).length / v.length * 100, v.length] : null; };
+    const a5 = avg("r5"), a10 = avg("r10");
+    return `<tr><td>${g} <span class="s">${xs.length}</span></td><td class="n">${done.length ? `${(tp / done.length * 100).toFixed(0)}% <span class="cc">${tp}/${done.length}</span>` : "–"}</td><td class="n">${done.length ? `${(sl / done.length * 100).toFixed(0)}%` : "–"}</td>
+      <td class="n">${a5 ? `<span class="${cl(a5[0])}">${pc(a5[0])}</span><div class="cc">승률 ${a5[1].toFixed(0)}%</div>` : "–"}</td><td class="n">${a10 ? `<span class="${cl(a10[0])}">${pc(a10[0])}</span><div class="cc">승률 ${a10[1].toFixed(0)}%</div>` : "–"}</td></tr>`; };
+  const first = rs.length ? rs.map(r => r.d).sort()[0] : null;
+  $("#lsum").innerHTML = `<div class="scroll"><table><tr><th>등급</th><th class="n">TP1 먼저</th><th class="n">손절 먼저</th><th class="n">5일</th><th class="n">10일</th></tr>${["전체", "S", "A", "B"].map(grp).join("")}</table></div>
+    <div class="cc" style="margin-top:4px">${first ? `${md(first)}부터 기록 · ` : ""}10거래일이 지나거나 TP1·손절에 닿아야 집계 · 같은 날 둘 다 닿으면 '동시'로 따로 셈 · 표본이 30건 미만이면 승률 차이는 우연일 수 있음</div>`;
+  const recent = [...rs].sort((a, b) => b.d.localeCompare(a.d) || a.g.localeCompare(b.g)).slice(0, 40);
+  $("#lrows").innerHTML = recent.length ? `<table><tr><th>날짜</th><th>종목</th><th>등급</th><th class="n">5일</th><th class="n">10일</th><th>결과</th></tr>${recent.map(r => `<tr><td class="n">${md(r.d)}</td><td>${esc(r.n)}</td><td>${r.g}</td><td class="n ${cl(r.r5)}">${pc(r.r5)}</td><td class="n ${cl(r.r10)}">${pc(r.r10)}</td><td>${r.hit ? `<span class="${r.hit === "TP1" ? "u" : r.hit === "손절" ? "d" : "s"}">${r.hit}</span>` : `<span class="s">${r.days || 0}일째</span>`}</td></tr>`).join("")}</table>` : `<div class="empty">아직 기록 없음</div>`;
+}
+
+fetch("data.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+  D = j; const g = (D.meta.generated || "").slice(5, 16).replace("T", " ").replace("-", "/");
+  $("#hmeta").innerHTML = `기준 ${md(D.meta.asof)}<br>갱신 ${esc(g)}`;
+  renderScr(); renderInv(); renderLog();
+}).catch(e => { $("#clist").innerHTML = `<div class="empty">데이터를 불러오지 못함 (${esc(e.message)})</div>`; $("#hmeta").textContent = "오류"; });
+}
+</script>
+</body>
+</html>

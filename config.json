@@ -1,0 +1,17 @@
+{
+  "source_repo": "https://github.com/jonerpark-stack/my-market",
+  "hold_kr": ["005930", "252990"],
+  "hold_us": ["NVDA"],
+  "prop": {
+    "min_tv20_eok": 50,
+    "hot_ret5": 20.0,
+    "a_lookback_w": 3,
+    "a_low_rsi": 45.0,
+    "a_max_rsi": 65.0,
+    "c_box_days": 60,
+    "c_vol_x": 1.5,
+    "c_ext": 10.0,
+    "max_stop_pct": 12.0,
+    "stop_buf": 0.5
+  }
+}

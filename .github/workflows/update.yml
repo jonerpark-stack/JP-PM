@@ -9,7 +9,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ["scraper/**", "config.json", ".github/workflows/**"]
+    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py"]
 
 permissions:
   contents: write

@@ -1,0 +1,12 @@
+name: 수급 주소 점검(임시)
+on:
+  push:
+    branches: [main]
+    paths: ["scraper/probe_flow.py"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scraper/probe_flow.py

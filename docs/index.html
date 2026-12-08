@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="국내 주식 1~2주 스윙 스크리너, 보유종목 매도 전략, 관심 종목·장기 스크리너를 한곳에서 보는 대시보드. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 검정 바탕 앰버 글씨의 터미널형 모바일 화면.">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-/* JP INVESTMENT와 같은 디자인: 터미널형 검정 바탕 · 앰버 강조 · 상승 빨강/하락 파랑 · 고정폭 숫자
+/* 네이비 바탕 · 샴페인 골드 강조(아이콘과 같은 남색) · 상승 빨강/하락 파랑 · 고정폭 숫자
    IDEA: 증권사 HTS 한 화면 — 숫자 먼저, 근거는 3줄 이내
    PICTURE: 실제 일봉·주봉 캔들 위에 진입·손절·목표 선
-   COLOUR/TYPE: JP INVESTMENT 토큰과 고정폭 글꼴 그대로
+   COLOUR/TYPE: 네이비 0f172a · 골드 d4b483 · 고정폭 숫자
    LAYOUT: 390px 한 열, 상단 탭 4개, 카드 누르면 전체화면 상세 */
-:root{color-scheme:dark;--bg:#0a0a0a;--panel:#111;--ink:#d9d9d9;--sub:#8a8a8a;--line:#222;--amber:#ffb000;--amber-ink:#1a1200;--up:#ff5f56;--down:#4da3ff;--ok:#9be39b;--blue:#8ab4f8;--orange:#f08a3c;
+:root{color-scheme:dark;--bg:#0f172a;--panel:#16213a;--ink:#dbe2ea;--sub:#7d8aa0;--line:#22304a;--amber:#d4b483;--amber-ink:#2a2110;--up:#e5675f;--down:#5b9bd5;--ok:#a8c9a0;--blue:#9fb6d9;--orange:#d99a5b;
   --mono:"JetBrains Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
@@ -34,36 +34,36 @@ header{position:sticky;top:0;z-index:10;background:var(--bg);padding-top:env(saf
 .top h1{margin:0;font:800 17px var(--mono);color:var(--amber);letter-spacing:.5px}
 .top .meta{color:var(--sub);font:12px var(--mono);text-align:right}
 .tabs{display:flex;padding:4px 10px 0;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
-.tab{flex:1 0 auto;border:0;background:none;padding:10px 8px;min-height:44px;font:700 13px var(--mono);color:var(--sub);border-bottom:2px solid #222;white-space:nowrap}
+.tab{flex:1 0 auto;border:0;background:none;padding:10px 8px;min-height:44px;font:700 13px var(--mono);color:var(--sub);border-bottom:2px solid #22304a;white-space:nowrap}
 .tab.on{color:var(--amber);border-bottom-color:var(--amber)}
 .tab:focus-visible,.chip:focus-visible,.card:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 main{padding:0 16px calc(48px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
-.note{margin:12px 0 0;padding:9px 11px;border:1px solid #333;border-radius:6px;font-size:12.5px;line-height:1.55;color:#bdbdbd}
+.note{margin:12px 0 0;padding:9px 11px;border:1px solid #2c3a57;border-radius:6px;font-size:12.5px;line-height:1.55;color:#b5c0cf}
 .note b{color:var(--amber)}
-.sec{margin:22px 0 0;padding:8px 10px;font:800 14px var(--mono);color:var(--amber);background:#1a1400;border-left:3px solid var(--amber);border-radius:0 4px 4px 0;display:flex;justify-content:space-between;gap:8px}
-.sec small{font:600 11px var(--mono);color:#b08a2a;align-self:center}
-.huse{font-size:12.5px;color:#bdbdbd;margin-top:6px;line-height:1.55}
+.sec{margin:22px 0 0;padding:8px 10px;font:800 14px var(--mono);color:var(--amber);background:#1a2238;border-left:3px solid var(--amber);border-radius:0 4px 4px 0;display:flex;justify-content:space-between;gap:8px}
+.sec small{font:600 11px var(--mono);color:#a08a64;align-self:center}
+.huse{font-size:12.5px;color:#b5c0cf;margin-top:6px;line-height:1.55}
 .huse b{color:var(--blue);margin-right:8px;font-weight:800}.huse b.o{color:var(--orange)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;border:1px solid #333;background:transparent;border-radius:4px;padding:6px 12px;min-height:36px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip{flex:none;border:1px solid #2c3a57;background:transparent;border-radius:4px;padding:6px 12px;min-height:36px;font-size:13px;font-weight:700;white-space:nowrap}
 .chip.on{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
-.btn{border:1px solid #4a3a00;background:transparent;color:var(--amber);border-radius:6px;padding:9px 14px;min-height:44px;font:700 13px var(--mono)}
+.btn{border:1px solid #5a4a2c;background:transparent;color:var(--amber);border-radius:6px;padding:9px 14px;min-height:44px;font:700 13px var(--mono)}
 .btn.p{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
-.prop{font:700 10px var(--mono);color:var(--orange);border:1px solid #5a3410;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap}
-.tag{display:inline-block;font:700 10.5px var(--mono);border:1px solid #333;color:var(--sub);border-radius:3px;padding:1px 6px;margin:0 4px 4px 0;white-space:nowrap}
-.tag.w{border-color:#5a3410;color:var(--orange)}.tag.k{border-color:#2a4a2a;color:var(--ok)}
+.prop{font:700 10px var(--mono);color:var(--orange);border:1px solid #5a4a2c;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.tag{display:inline-block;font:700 10.5px var(--mono);border:1px solid #2c3a57;color:var(--sub);border-radius:3px;padding:1px 6px;margin:0 4px 4px 0;white-space:nowrap}
+.tag.w{border-color:#5a4a2c;color:var(--orange)}.tag.k{border-color:#2e4a36;color:var(--ok)}
 .empty{color:var(--sub);text-align:center;padding:28px 0;font:13px var(--mono)}
 .cc{font:11px var(--mono);color:var(--sub)}
 table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
-th{font:700 11px var(--mono);color:var(--sub);text-align:left;padding:6px 4px;border-bottom:1px solid #333;white-space:nowrap}
+th{font:700 11px var(--mono);color:var(--sub);text-align:left;padding:6px 4px;border-bottom:1px solid #2c3a57;white-space:nowrap}
 td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 td.n,th.n{text-align:right;white-space:nowrap}
 .scroll{overflow-x:auto}
-.why{margin:8px 0 0;padding:0;list-style:none;font-size:12.5px;color:#c8c8c8;line-height:1.5}
+.why{margin:8px 0 0;padding:0;list-style:none;font-size:12.5px;color:#c5ceda;line-height:1.5}
 .why li{padding-left:12px;position:relative;margin-bottom:2px}.why li::before{content:"·";position:absolute;left:2px;color:var(--amber)}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:3px 10px;margin-top:8px;font-size:12px;color:var(--sub)}
 .kv b{font:600 12.5px var(--mono);color:var(--ink);text-align:right;white-space:nowrap}
-.miss{margin-top:8px;padding:9px 11px;border:1px dashed #444;border-radius:6px;font-size:12.5px;color:#bdbdbd}
+.miss{margin-top:8px;padding:9px 11px;border:1px dashed #3a4a68;border-radius:6px;font-size:12.5px;color:#b5c0cf}
 .miss b{color:var(--orange)}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.2em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.8em;margin-inline-start:-6.2em;color:var(--sub);font:11px var(--mono);white-space:normal}.stack td:empty{display:none}}
 </style>
@@ -87,19 +87,19 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .st b{display:block;font:800 clamp(17px,5vw,22px)/1.25 var(--mono);white-space:nowrap}
 .st i{font:normal 11px var(--mono);color:var(--sub)}
 .srch{margin-top:12px;position:relative}
-.srch input{width:100%;padding:11px 12px;border-radius:6px;border:1px solid #333;background:var(--panel);font-size:16px}
-.sug{border:1px solid #333;border-top:0;border-radius:0 0 6px 6px}
-.sug button{display:flex;width:100%;justify-content:space-between;border:0;border-top:1px solid #1d1d1d;background:none;padding:11px 12px;min-height:44px;text-align:left;font-size:14px}
+.srch input{width:100%;padding:11px 12px;border-radius:6px;border:1px solid #2c3a57;background:var(--panel);font-size:16px}
+.sug{border:1px solid #2c3a57;border-top:0;border-radius:0 0 6px 6px}
+.sug button{display:flex;width:100%;justify-content:space-between;border:0;border-top:1px solid #1b2740;background:none;padding:11px 12px;min-height:44px;text-align:left;font-size:14px}
 .chk{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0}
-.steps i{height:6px;border-radius:2px;background:#2a2a2a}.steps i.on{background:var(--amber)}
+.steps i{height:6px;border-radius:2px;background:#26324c}.steps i.on{background:var(--amber)}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
-.fr .bar{grid-column:1/-1;height:4px;background:#1d1d1d;border-radius:2px}.fr .bar i{display:block;height:100%;background:var(--amber);border-radius:2px}
+.fr .bar{grid-column:1/-1;height:4px;background:#1b2740;border-radius:2px}.fr .bar i{display:block;height:100%;background:var(--amber);border-radius:2px}
 .fr b{font:800 14px var(--mono);text-align:right}
 .fr small{grid-column:1/-1;color:var(--sub);font-size:11.5px}
 .card{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .ch{display:flex;align-items:center;gap:8px}
-.gb{flex:none;width:26px;height:26px;border-radius:4px;display:grid;place-items:center;font:800 14px var(--mono);border:1px solid #444;color:var(--sub)}
+.gb{flex:none;width:26px;height:26px;border-radius:4px;display:grid;place-items:center;font:800 14px var(--mono);border:1px solid #3a4a68;color:var(--sub)}
 .gb.S{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}.gb.A{border-color:var(--amber);color:var(--amber)}
 .cn{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp{margin-left:auto;text-align:right;font:700 14px var(--mono);white-space:nowrap}
@@ -110,8 +110,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .fail{color:var(--orange)}
 .rs{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:6px;font-size:12px;padding:3px 0}
 .rs .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rs .tr{position:relative;height:12px;background:#151515}
-.rs .tr::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#444}
+.rs .tr{position:relative;height:12px;background:#131d33}
+.rs .tr::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#3a4a68}
 .rs .tr i{position:absolute;top:2px;bottom:2px}
 .rs b{font:600 12px var(--mono);text-align:right}
 </style>
@@ -142,20 +142,20 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .big span{font:11px var(--mono);color:var(--sub)}
 .big b{display:block;font:800 clamp(24px,7vw,30px)/1.2 var(--mono)}
 .big .row{display:flex;justify-content:space-between;gap:8px;font:13px var(--mono);margin-top:4px}
-.wbar{display:flex;height:14px;border-radius:3px;overflow:hidden;margin-top:12px;background:#1d1d1d}
+.wbar{display:flex;height:14px;border-radius:3px;overflow:hidden;margin-top:12px;background:#1b2740}
 .wbar i{display:block;height:100%}
 .leg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;margin-top:6px;font-size:12px}
 .leg span i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
 .lad{margin-top:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:4px 10px}
 .lr,.lrh{display:grid;grid-template-columns:4px minmax(0,1fr) auto 4.6em 4.6em;gap:8px;align-items:center}
-.lr{padding:8px 0;border-bottom:1px solid #1b1b1b;font-size:13px}.lr:last-child{border:0}
-.lr i{align-self:stretch;border-radius:2px;background:#555}
+.lr{padding:8px 0;border-bottom:1px solid #1b2740;font-size:13px}.lr:last-child{border:0}
+.lr i{align-self:stretch;border-radius:2px;background:#5d6b85}
 .lr b{font:700 14px var(--mono);text-align:right;white-space:nowrap}
 .lr span.n{font-size:12px;text-align:right;white-space:nowrap}
 .lr small{display:block;color:var(--sub);font-size:11px}
 .lrh{font:10.5px var(--mono);color:var(--sub);padding:6px 0 2px}
 .form label{display:block;font-size:12px;color:var(--sub);margin-top:10px}
-.form input{width:100%;padding:10px 12px;border-radius:6px;border:1px solid #333;background:var(--panel);font-size:16px;font-family:var(--mono)}
+.form input{width:100%;padding:10px 12px;border-radius:6px;border:1px solid #2c3a57;background:var(--panel);font-size:16px;font-family:var(--mono)}
 .form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .form h3{margin:18px 0 0;font:800 14px var(--mono);color:var(--amber)}
 </style>
@@ -176,7 +176,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .wh .nm{flex:1;min-width:0}
 .wh .nm b{font-size:15px}
 .wret{font:11px var(--mono);text-align:right;line-height:1.3;white-space:nowrap}
-.rb{flex:none;width:36px;height:36px;border:1px solid #333;border-radius:50%;background:none;color:var(--sub);font-size:13px}
+.rb{flex:none;width:36px;height:36px;border:1px solid #2c3a57;border-radius:50%;background:none;color:var(--sub);font-size:13px}
 .wbody{padding:0 0 12px 10px;border-left:2px solid var(--amber);margin-bottom:8px}
 .wbody a{color:var(--ink);text-decoration:none}
 .lnk{display:block;font-size:12.5px;padding:4px 0}
@@ -254,9 +254,9 @@ details.fd>summary::-webkit-details-marker{display:none}
 #win{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
 .winhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line);font:800 15px var(--mono);color:var(--amber)}
 .winhead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.x{border:1px solid #333;background:none;border-radius:6px;width:44px;height:44px;font-size:18px}
+.x{border:1px solid #2c3a57;background:none;border-radius:6px;width:44px;height:44px;font-size:18px}
 #winbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(30px + env(safe-area-inset-bottom))}
-.fig{position:relative;height:330px;margin-top:8px;background:#0d0d0d;border:1px solid var(--line);border-radius:6px}
+.fig{position:relative;height:330px;margin-top:8px;background:#0c1424;border:1px solid var(--line);border-radius:6px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 .figleg{display:flex;flex-wrap:wrap;gap:4px 12px;font:11px var(--mono);color:var(--sub);margin-top:6px}
 .figleg i{display:inline-block;width:12px;height:0;border-top:2px dashed;vertical-align:middle;margin-right:4px}
@@ -289,7 +289,7 @@ document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () =>
 { const t = store.get("jps_tab", "scr"); if (TABS.includes(t)) show(t); }
 
 /* ---------- 차트 ---------- */
-const LC = {e: "#ffb000", stop: "#e6e6e6", tp: "#9be39b", sup: "#7a7a7a", avg: "#ffb000"};
+const LC = {e: "#d4b483", stop: "#dbe2ea", tp: "#a8c9a0", sup: "#7d8aa0", avg: "#d4b483"};
 function drawChart(box, s, mode, levels, us) {
   const svg = box.querySelector("svg");
   const draw = () => {
@@ -305,12 +305,12 @@ function drawChart(box, s, mode, levels, us) {
     const step = (W - padL - padR) / n, bw = Math.max(1, Math.min(9, step * 0.62)), x = i => padL + step * (i + 0.5);
     const vmax = Math.max(...bars.map(b => b[5])) || 1;
     let g = "";
-    [0, 0.5, 1].forEach(k => { const v = mx - span * k; g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#1c1c1c"/>`; });
+    [0, 0.5, 1].forEach(k => { const v = mx - span * k; g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#1b2740"/>`; });
     bars.forEach((b, i) => {
-      const up = b[4] >= b[1], c = up ? "#ff5f56" : "#4da3ff", prov = mode === "w" && s.wprov && i === n - 1, yo = y(b[1]), yc = y(b[4]);
+      const up = b[4] >= b[1], c = up ? "#e5675f" : "#5b9bd5", prov = mode === "w" && s.wprov && i === n - 1, yo = y(b[1]), yc = y(b[4]);
       g += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(b[2])}" y2="${y(b[3])}" stroke="${c}"${prov ? ' opacity=".55"' : ""}/>`;
       g += `<rect x="${x(i) - bw / 2}" y="${Math.min(yo, yc)}" width="${bw}" height="${Math.max(1, Math.abs(yc - yo))}" fill="${prov ? "none" : c}" stroke="${c}"${prov ? ' stroke-dasharray="2 2"' : ""}/>`;
-      g += `<rect x="${x(i) - bw / 2}" y="${vT + vH - b[5] / vmax * vH}" width="${bw}" height="${b[5] / vmax * vH}" fill="${up ? "#5a2624" : "#203c5a"}"/>`;
+      g += `<rect x="${x(i) - bw / 2}" y="${vT + vH - b[5] / vmax * vH}" width="${bw}" height="${b[5] / vmax * vH}" fill="${up ? "#4a2530" : "#1f3550"}"/>`;
     });
     const labs = [];
     lv.forEach(l => {
@@ -318,16 +318,16 @@ function drawChart(box, s, mode, levels, us) {
       if (ins) g += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="${l.c}" stroke-dasharray="${l.dash || "4 3"}" opacity=".9"/>`;
       labs.push({y: yy, t: (ins ? "" : (l.v > mx ? "↑" : "↓")) + l.t + " " + f(l.v, dg), c: l.c});
     });
-    [mx, mn].forEach(v => { if (!labs.some(l => Math.abs(l.y - y(v)) < 12)) labs.push({y: y(v) + (v === mx ? 4 : -2), t: f(v, dg), c: "#555"}); });
+    [mx, mn].forEach(v => { if (!labs.some(l => Math.abs(l.y - y(v)) < 12)) labs.push({y: y(v) + (v === mx ? 4 : -2), t: f(v, dg), c: "#5d6b85"}); });
     labs.sort((a, b) => a.y - b.y);
     for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 11) labs[i].y = labs[i - 1].y + 11;
-    labs.forEach(l => { g += `<rect x="${W - padR + 1}" y="${l.y - 7}" width="${padR - 2}" height="11" fill="#0d0d0d"/><text x="${W - padR + 3}" y="${l.y + 2}" fill="${l.c}" font-size="8.5" font-family="monospace">${esc(l.t)}</text>`; });
+    labs.forEach(l => { g += `<rect x="${W - padR + 1}" y="${l.y - 7}" width="${padR - 2}" height="11" fill="#0c1424"/><text x="${W - padR + 3}" y="${l.y + 2}" fill="${l.c}" font-size="8.5" font-family="monospace">${esc(l.t)}</text>`; });
     const ry = v => rT + (100 - v) / 100 * rH;
-    [30, 50, 70].forEach(v => { g += `<line x1="${padL}" x2="${W - padR}" y1="${ry(v)}" y2="${ry(v)}" stroke="${v === 50 ? "#3a3a3a" : "#1c1c1c"}" ${v === 50 ? 'stroke-dasharray="3 3"' : ""}/><text x="${W - padR + 4}" y="${ry(v) + 3}" fill="#555" font-size="9" font-family="monospace">${v}</text>`; });
+    [30, 50, 70].forEach(v => { g += `<line x1="${padL}" x2="${W - padR}" y1="${ry(v)}" y2="${ry(v)}" stroke="${v === 50 ? "#34425f" : "#1b2740"}" ${v === 50 ? 'stroke-dasharray="3 3"' : ""}/><text x="${W - padR + 4}" y="${ry(v) + 3}" fill="#5d6b85" font-size="9" font-family="monospace">${v}</text>`; });
     const path = arr => arr.map((v, i) => v == null ? null : `${x(i)},${ry(v)}`).filter(Boolean).join(" ");
-    g += `<polyline points="${path(sg)}" fill="none" stroke="#8a8a8a"/><polyline points="${path(r)}" fill="none" stroke="#ffb000" stroke-width="1.4"/>`;
-    g += `<text x="${padL + 2}" y="${rT - 3}" fill="#8a8a8a" font-size="9.5" font-family="monospace">RSI(14) ${r1(r[n - 1])} · Signal(${mode === "d" ? 6 : 9}) ${r1(sg[n - 1])}${mode === "w" && s.wprov ? " · 마지막 봉 잠정" : ""}</text>`;
-    (W < 360 ? [0, n - 1] : [0, Math.floor(n / 2), n - 1]).forEach(i => { g += `<text x="${Math.min(Math.max(x(i), 14), W - padR - 14)}" y="${vT + vH + 11}" fill="#666" font-size="9.5" font-family="monospace" text-anchor="middle">${md(bars[i][0])}</text>`; });
+    g += `<polyline points="${path(sg)}" fill="none" stroke="#7d8aa0"/><polyline points="${path(r)}" fill="none" stroke="#d4b483" stroke-width="1.4"/>`;
+    g += `<text x="${padL + 2}" y="${rT - 3}" fill="#7d8aa0" font-size="9.5" font-family="monospace">RSI(14) ${r1(r[n - 1])} · Signal(${mode === "d" ? 6 : 9}) ${r1(sg[n - 1])}${mode === "w" && s.wprov ? " · 마지막 봉 잠정" : ""}</text>`;
+    (W < 360 ? [0, n - 1] : [0, Math.floor(n / 2), n - 1]).forEach(i => { g += `<text x="${Math.min(Math.max(x(i), 14), W - padR - 14)}" y="${vT + vH + 11}" fill="#6b7891" font-size="9.5" font-family="monospace" text-anchor="middle">${md(bars[i][0])}</text>`; });
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
   };
   if (box._ro) box._ro.disconnect();
@@ -482,7 +482,7 @@ $("#sug").addEventListener("click", e => {
 });
 
 /* ---------- 보유종목 ---------- */
-const COLS = ["#ffb000", "#b98200", "#6e4f00", "#4a3a10", "#2f2a20", "#3a3a3a"];
+const COLS = ["#d4b483", "#a88d62", "#7d6a4a", "#5a4d38", "#3d3a33", "#34425f"];
 function pfCalc() {
   const pf = store.get("jps_pf", {}), fx = D.meta.fx ? D.meta.fx.price : null, rows = [];
   for (const [c, h] of Object.entries(D.hold_kr)) { const p = pf[c] || {}; rows.push({c, n: h.n, us: false, q: +p.q || 0, avg: +p.avg || null, close: h.close, val: (+p.q || 0) * h.close, sec: h.sec}); }
@@ -537,10 +537,10 @@ function holdHTML(c, h, us, avg) {
   const rows = [
     ["2차 매도", h.r2 && h.r2[0], h.r2 && `${md(h.r2[1])} 고가 · 최근 4주 주봉`, LC.tp],
     ["1차 매도", h.r1 && h.r1[0], h.r1 && `${md(h.r1[1])} 고가 · 최근 5거래일`, LC.tp],
-    ["현재가", close, `${md(h.asof)} 종가`, "#555"],
+    ["현재가", close, `${md(h.asof)} 종가`, "#5d6b85"],
     ["평단", avg, "직접 입력", LC.avg],
     ["1차 지지", h.s1 && h.s1[0], h.s1 && `${md(h.s1[1])} 저가 · 최근 5거래일 최저`, LC.sup],
-    ["Loss Cut", h.lc, "1차 지지 −0.5% · 일봉 종가 이탈 시", "#e6e6e6"],
+    ["Loss Cut", h.lc, "1차 지지 −0.5% · 일봉 종가 이탈 시", "#dbe2ea"],
     ["2차 지지", h.s2 && h.s2[0], h.s2 && `${md(h.s2[1])} 저가 · 최근 8주 주봉`, LC.sup],
   ].filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
   const vsA = v => avg ? pc(pct(v, avg), 2) : "–";
@@ -557,7 +557,7 @@ function holdHTML(c, h, us, avg) {
   ${us ? (sh ? `<div class="kv"><span>공매도 잔고</span><b>${f(sh.si / 1e6, 1)}백만주</b><span>직전 대비</span><b class="${cl(sh.sichg)}">${pc(sh.sichg * 100)}</b><span>숏커버 일수</span><b>${(+sh.dtc).toFixed(2)}일</b><span>일별 공매도 비중</span><b>${(sh.svr * 100).toFixed(1)}%</b></div><div class="cc" style="margin-top:4px">FINRA 잔고 기준일 ${esc(sh.si_date)} · Reg SHO ${esc(sh.regsho_date)} · 미국은 투자자별 확정 순매수 통계 없음</div>` : `<div class="miss"><b>미확보</b> 공매도 데이터 없음</div>`)
      : `<div class="miss"><b>미확보</b> 종목별 개인·외국인·기관·프로그램 순매수 · 키움 REST 수집 연결 후 표시</div>`}
   <div class="sec">— 일봉 · 주봉</div>
-  ${chartBlock("hfig", h.s, leg([["평단", LC.avg], ["LC", "#e6e6e6"], ["1차·2차 매도", LC.tp], ["2차 지지", LC.sup]]))}
+  ${chartBlock("hfig", h.s, leg([["평단", LC.avg], ["LC", "#dbe2ea"], ["1차·2차 매도", LC.tp], ["2차 지지", LC.sup]]))}
   <table><tr><th>구분</th><th>캔들</th><th class="n">시·고·저·종</th></tr>
    <tr><td>일봉 ${md(dy.dt)}</td><td>${dy.dir} · 몸통 ${dy.body}% · 윗꼬리 ${dy.uw}% · 아래꼬리 ${dy.lw}% · 갭 ${pc(dy.gap, 2)}</td><td class="n">${F(dy.o)}<br>${F(dy.h)}<br>${F(dy.l)}<br>${F(dy.c)}</td></tr>
    <tr><td>완료 주봉 ${md(wl.dt)}</td><td>${wl.dir} · 몸통 ${wl.body}% · 윗꼬리 ${wl.uw}% · 아래꼬리 ${wl.lw}% · 주간 ${pc(wl.chg, 2)}</td><td class="n">${F(wl.o)}<br>${F(wl.h)}<br>${F(wl.l)}<br>${F(wl.c)}</td></tr>
@@ -675,7 +675,7 @@ function renderWatch() {
   const sec = (cat, t, note) => { const cs = W2.filter(c => catOf(c) === cat);
     return `<div class="rpsub" style="margin:14px 0 2px;font:800 13px var(--mono);color:var(--amber)">${t} <span class="cc">${cs.length}종목 · ${note}</span></div>` + (cs.map(c => {
       const y = stOf(c), nd = DART ? DART.items.filter(x => x.code === c).length : 0, nr = RPS ? rpOf(y[1]).length : 0, open = wOpen === c;
-      return `<div class="wrow"><div class="wh" data-wo="${c}"><div class="nm"><b>${esc(y[1])}</b>${WA.has(c) ? '<span class="badge2" style="border:1px solid #333;color:var(--sub)">자동 추가됐던 종목</span>' : ""}
+      return `<div class="wrow"><div class="wh" data-wo="${c}"><div class="nm"><b>${esc(y[1])}</b>${WA.has(c) ? '<span class="badge2" style="border:1px solid #2c3a57;color:var(--sub)">자동 추가됐던 종목</span>' : ""}
         <div class="cc">${c} · ${esc(y[5] || "")} · 시총 ${mvTxt(y[3])}${nd ? ` · <span class="a">공시 ${nd}</span>` : ""}${nr ? ` · <span class="a">리포트 ${nr}</span>` : ""}</div></div>
         ${wRet(c, y)}<b class="n ${cl(y[2])}" style="font-size:13px;white-space:nowrap">${pc(y[2], 2)}</b>
         <button class="rb" data-wc="${c}" aria-label="스윙·장기 바꾸기">⇄</button><button class="rb" data-wd="${c}" aria-label="삭제">✕</button></div>${open ? wDetail(c, y) : ""}</div>`; }).join("") || `<div class="cc" style="padding:6px 0">없음</div>`); };
@@ -703,9 +703,9 @@ $("#wlist").addEventListener("click", e => {
 $("#wexp").addEventListener("click", async () => {
   const txt = JSON.stringify({watch: W, watchCat: WC, watchMeta: WM});
   try { await navigator.clipboard.writeText(txt); $("#wexp").textContent = "복사됨"; setTimeout(() => $("#wexp").textContent = "목록 복사", 1500); }
-  catch (e) { openWin("목록 복사", `<p class="huse">아래 글을 길게 눌러 복사</p><textarea style="width:100%;min-height:180px;background:var(--panel);color:var(--ink);border:1px solid #333;border-radius:6px;font:12px var(--mono)">${esc(txt)}</textarea>`); }
+  catch (e) { openWin("목록 복사", `<p class="huse">아래 글을 길게 눌러 복사</p><textarea style="width:100%;min-height:180px;background:var(--panel);color:var(--ink);border:1px solid #2c3a57;border-radius:6px;font:12px var(--mono)">${esc(txt)}</textarea>`); }
 });
-$("#wimp").addEventListener("click", () => openWin("목록 붙여넣기", `<div class="form"><label>JP INVESTMENT의 '관심 종목 복사' 또는 여기 '목록 복사'로 복사한 글<textarea id="wimpt" style="width:100%;min-height:180px;margin-top:6px;background:var(--panel);color:var(--ink);border:1px solid #333;border-radius:6px;padding:10px;font:13px var(--mono)"></textarea></label>
+$("#wimp").addEventListener("click", () => openWin("목록 붙여넣기", `<div class="form"><label>JP INVESTMENT의 '관심 종목 복사' 또는 여기 '목록 복사'로 복사한 글<textarea id="wimpt" style="width:100%;min-height:180px;margin-top:6px;background:var(--panel);color:var(--ink);border:1px solid #2c3a57;border-radius:6px;padding:10px;font:13px var(--mono)"></textarea></label>
   <p class="cc">지금 목록에 합쳐짐(같은 종목은 붙여넣은 분류로)</p><button class="btn p" id="wimpgo">가져오기</button></div>`, () => {
   $("#wimpgo").addEventListener("click", () => {
     try { const j = JSON.parse($("#wimpt").value); const add = Array.isArray(j) ? j : (j.watch || []);
@@ -729,7 +729,7 @@ function renderLscr() {
   const tag = (t, c) => `<span class="tag" style="border-color:${c};color:${c}">${esc(t)}</span>`;
   const rowH = x => `<div class="srow" data-la="${x.c}"><div class="t"><div style="flex:1;min-width:0"><b>${esc(x.n || (stOf(x.c) || [])[1] || x.c)}</b> <span class="cc">${x.c} · ${esc(x.sec || (stOf(x.c) || [])[5] || "")}</span></div>
     ${(x.dconf || 0) >= 1 ? `<span class="a cc">일봉 ${x.dconf}일</span>` : ""}<span class="cc">RSI ${x.rsi}/${x.sig}</span><b class="n ${cl(x.chg)}" style="font-size:13px">${pc(x.chg, 2)}</b></div>
-    <div style="margin-top:4px">${x.fund_t ? tag(x.fund_t, "#9ccc65") : ""}${(x.why || []).map(w => tag(w, "var(--amber)")).join("")}${[...(x.cu || []).map(n => "주봉 " + n), ...(x.du || []).map(n => "일봉 " + n)].map(n => tag(n, "var(--up)")).join("")}${[...(x.cd || []).map(n => "주봉 " + n), ...(x.dd || []).map(n => "일봉 " + n)].map(n => tag("⚠ " + n, "var(--down)")).join("")}${W.includes(x.c) ? tag("관심 종목", "var(--sub)") : ""}</div></div>`;
+    <div style="margin-top:4px">${x.fund_t ? tag(x.fund_t, "#a8c9a0") : ""}${(x.why || []).map(w => tag(w, "var(--amber)")).join("")}${[...(x.cu || []).map(n => "주봉 " + n), ...(x.du || []).map(n => "일봉 " + n)].map(n => tag(n, "var(--up)")).join("")}${[...(x.cd || []).map(n => "주봉 " + n), ...(x.dd || []).map(n => "일봉 " + n)].map(n => tag("⚠ " + n, "var(--down)")).join("")}${W.includes(x.c) ? tag("관심 종목", "var(--sub)") : ""}</div></div>`;
   const ps = SCRM.passed || [], nr = SCRM.near || [];
   $("#lsmeta").textContent = `판정 ${f(SCRM.filled)}/${f(SCRM.universe)} · ${(SCRM.generated || "").slice(5, 16).replace("T", " ").replace("-", "/")}`;
   $("#lscr").innerHTML = `<details class="fd" open><summary>▾ 통과 ${ps.length}종목</summary>${ps.map(rowH).join("") || `<div class="cc">오늘 통과 종목 없음</div>`}</details>

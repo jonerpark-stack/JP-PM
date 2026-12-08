@@ -323,24 +323,34 @@ for c, x in allx.items():
                 "tv20": x.get("tv20"), "ret5": x.get("ret5"), "wrsi": x.get("wrsi"), "wrsi_c": x.get("wrsi_c"), "drsi": x.get("drsi"), "dsig": x.get("dsig"),
                 "dcross": x.get("dcross"), "A": bool(x.get("A") and x["A"]["ok"]), "C": bool(x.get("C") and x["C"]["ok"])})
 
-# ---------------- 보유종목 ----------------
-hold_kr, hold_us, errs = {}, {}, []
-for c in CFG["hold_kr"]:
-    try: hold_kr[c] = hold(J(os.path.join(MM, "data/scr/px", c + ".json")), ASOF) | {"n": names[c][1], "sec": names[c][5]}
-    except Exception as e: errs.append(f"{c}: {e}")
+# ---------------- 보유종목용 미국 일봉 (화면에서 직접 추가할 수 있게 시총 상위 N + 설정 종목) ----------------
+# 국내 보유종목 분석은 화면이 JP INVESTMENT의 px/ 파일로 직접 계산 · 수량·평단은 저장소에 올리지 않음
+errs = []
 fx = None
 try: fx = next(i for i in J(os.path.join(MM, "docs/rates.json"))["items"] if i["code"] == "FX_USDKRW")
 except Exception as e: errs.append(f"환율: {e}")
 try: sq = J(os.path.join(MM, "docs/squeeze.json")); sqr = {r["t"]: r for r in sq["rows"]}
 except Exception: sq, sqr = {}, {}
-for t in CFG["hold_us"]:
+try: usm = J(os.path.join(MM, "docs/usmap.json"))["stocks"]
+except Exception: usm = []
+us_name = {x[0]: x[1] for x in usm}
+us_list = list(dict.fromkeys(CFG["hold_us"] + [x[0] for x in sorted(usm, key=lambda x: -(x[2] or 0))[:CFG.get("us_top", 100)]]))
+os.makedirs(os.path.join(DOCS, "us"), exist_ok=True)
+us_idx = []
+for t in us_list:
     try:
-        px = yahoo(t); h = hold(px, px["d"][-1][0], us=True)
+        px = yahoo(t.replace(".", "-"))
+        if len(px["d"]) < 60: raise ValueError("일봉 부족")
+        wk = weekly({"d": px["d"], "w": []})
         r = sqr.get(t) or {}
-        h["short"] = {k: r.get(k) for k in ("si", "si_prev", "sichg", "dtc", "svr")} | {"si_date": sq.get("si_date"), "regsho_date": sq.get("regsho_date")} if r else None
-        hold_us[t] = h
+        out = {"n": us_name.get(t, t), "d": px["d"][-260:], "w": [b for b in wk if b[0] < px["d"][-260:][0][0]][-60:],
+               "short": ({k: r.get(k) for k in ("si", "si_prev", "sichg", "dtc", "svr")} | {"si_date": sq.get("si_date"), "regsho_date": sq.get("regsho_date")}) if r else None}
+        json.dump(out, open(os.path.join(DOCS, "us", t + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        us_idx.append([t, us_name.get(t, t)])
     except Exception as e: errs.append(f"{t}: {e}")
-    time.sleep(0.5)
+    time.sleep(0.25)
+json.dump(us_idx, open(os.path.join(DOCS, "us", "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(f"[US] 미국 일봉 {len(us_idx)}/{len(us_list)}")
 
 # ---------------- 신호 기록·성과 ----------------
 LOG = os.path.join(DOCS, "log.json")
@@ -370,8 +380,8 @@ json.dump(lg, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, separators=(
 
 meta = {"asof": ASOF, "generated": NOW.isoformat(timespec="minutes"), "src_at": kr.get("generated"), "universe": len(uni), "cnt": dict(cnt), "prop": PROP, "rule": RULE,
         "kospi": [ihist["KOSPI"][ASOF], round(k1, 2), round(k5, 2)], "kosdaq": [ihist["KOSDAQ"][ASOF], round(q1, 2), round(q5, 2)], "d5": ks[i0-5],
-        "fx": {"price": fx["price"], "at": fx["at"]} if fx else None, "errs": errs}
-json.dump({"meta": meta, "cands": cands, "watch": watch, "sectors": sectors, "hold_kr": hold_kr, "hold_us": hold_us},
+        "fx": {"price": fx["price"], "at": fx["at"]} if fx else None, "errs": errs, "default_hold": {"kr": CFG["hold_kr"], "us": CFG["hold_us"]}}
+json.dump({"meta": meta, "cands": cands, "watch": watch, "sectors": sectors},
           open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 json.dump({"asof": ASOF, "rows": ALL}, open(os.path.join(DOCS, "all.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-print(f"[OUT] 후보 {len(cands)} · 관찰 {len(watch)} · 보유 국내 {len(hold_kr)} 미국 {len(hold_us)} · 기록 {len(lg['rows'])}" + (f" · 오류 {errs}" if errs else ""))
+print(f"[OUT] 후보 {len(cands)} · 관찰 {len(watch)} · 미국 일봉 {len(us_idx)} · 기록 {len(lg['rows'])}" + (f" · 오류 {errs[:5]}" if errs else ""))

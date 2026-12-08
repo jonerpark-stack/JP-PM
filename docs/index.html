@@ -348,7 +348,7 @@ const leg = arr => arr.map(([t, c]) => `<span><i style="border-color:${c}"></i>$
 
 /* ---------- 전체화면 ---------- */
 function openWin(title, html, after) {
-  $("#wtitle").textContent = title; $("#winbody").innerHTML = html; $("#win").classList.remove("hidden");
+  $("#wtitle").textContent = title; $("#winbody").onclick = null; $("#winbody").innerHTML = html; $("#win").classList.remove("hidden");
   document.body.style.overflow = "hidden"; $("#winbody").scrollTop = 0; if (after) after(); $("#wclose").focus();
 }
 function closeWin() { $("#win").classList.add("hidden"); document.body.style.overflow = ""; }
@@ -482,51 +482,114 @@ $("#sug").addEventListener("click", e => {
 });
 
 /* ---------- 보유종목 ---------- */
+/* 보유 목록·수량·평단·예수금은 이 기기에만 저장(jps_pf) · 분석은 국내 = JP INVESTMENT px/, 미국 = us/ 일봉으로 화면에서 직접 계산 */
 const COLS = ["#d4b483", "#a88d62", "#7d6a4a", "#5a4d38", "#3d3a33", "#34425f"];
-function pfCalc() {
-  const pf = store.get("jps_pf", {}), fx = D.meta.fx ? D.meta.fx.price : null, rows = [];
-  for (const [c, h] of Object.entries(D.hold_kr)) { const p = pf[c] || {}; rows.push({c, n: h.n, us: false, q: +p.q || 0, avg: +p.avg || null, close: h.close, val: (+p.q || 0) * h.close, sec: h.sec}); }
-  for (const [t, h] of Object.entries(D.hold_us)) { const p = pf[t] || {}; const v = fx ? (+p.q || 0) * h.close * fx : null;
-    rows.push({c: t, n: t, us: true, q: +p.q || 0, avg: +p.avg || null, avgk: +p.avgk || null, close: h.close, val: v, sec: "미국 주식"}); }
-  rows.forEach(r => { if (!r.q) return; const cost = r.us ? (r.avgk ? r.q * r.avgk : r.avg && fx ? r.q * r.avg * fx : null) : (r.avg ? r.q * r.avg : null);
-    r.cost = cost; r.approx = r.us && !r.avgk && r.avg; r.pnl = cost != null && r.val != null ? r.val - cost : null; r.ret = r.pnl != null ? r.pnl / cost * 100 : null; });
-  const cash = (+pf.cash_krw || 0) + (+pf.cash_usdk || 0) + (+pf.cash_etc || 0);
-  return {pf, rows, cash, fx};
+const HC = {};
+let USIDX = null;
+async function loadUSIdx() { if (USIDX) return USIDX; try { const r = await fetch("us/index.json", {cache: "no-store"}); USIDX = r.ok ? await r.json() : []; } catch (e) { USIDX = []; } return USIDX; }
+async function ensureKRM() { if (!KRM) { KRM = await getMM("krmkt.json"); KRM._m = {}; (KRM.stocks || []).forEach(y => KRM._m[y[0]] = y); } return KRM; }
+function pfGet() {
+  const pf = store.get("jps_pf", {});
+  if (!Array.isArray(pf.list)) {
+    const dh = D.meta.default_hold || {kr: Object.keys(D.hold_kr || {}), us: Object.keys(D.hold_us || {})}, L = [...dh.kr.map(c => ({c})), ...dh.us.map(c => ({c, us: true}))];
+    for (const k of Object.keys(pf)) if (!k.startsWith("cash") && k !== "list" && !L.some(x => x.c === k)) L.push(/^\d/.test(k) ? {c: k} : {c: k, us: true});   // 예전에 입력한 종목도 유지
+    pf.list = L; store.set("jps_pf", pf);
+  }
+  return pf;
 }
-function renderInv() {
-  const {pf, rows, cash, fx} = pfCalc(), held = rows.filter(r => r.q);
-  const tot = held.reduce((a, r) => a + (r.val || 0), 0) + cash, cost = held.reduce((a, r) => a + (r.cost || 0), 0), pnl = held.reduce((a, r) => a + (r.pnl || 0), 0);
+const tickJ = p => p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000;
+const rdnJ = (p, us) => us ? Math.floor(p * 100) / 100 : Math.floor(p / tickJ(p)) * tickJ(p);
+function weeklyJ(d, wOld) {
+  const wk = new Map();
+  for (const b of d) { const k = monOf(b[0]), w = wk.get(k); if (!w) wk.set(k, b.slice()); else { w[0] = b[0]; w[2] = Math.max(w[2], b[2]); w[3] = Math.min(w[3], b[3]); w[4] = b[4]; w[5] += b[5]; } }
+  const first = d.length ? monOf(d[0][0]) : Infinity;
+  if (d.length && dOf(d[0][0]).getDay() !== 1) { const nb = (wOld || []).find(b => monOf(b[0]) === first); if (nb) wk.set(first, nb.slice()); }
+  return [...(wOld || []).filter(b => monOf(b[0]) < first).map(b => b.slice()), ...[...wk.keys()].sort((a, b) => a - b).map(k => wk.get(k))];
+}
+/* 보유 레벨: 1차 지지 = 최근 5거래일 최저 · 1차 매도 = 최근 5거래일 고가 중 현재가+1% 위 최저 · 2차 지지 = 최근 8개 완료 주봉 저가 중 1차 지지×0.97 이하 최고 · 2차 매도 = 최근 4개 완료 주봉 고가 중 1차 매도×1.03 이상 최저 */
+function holdJ(px, us) {
+  const d = (px.d || []).filter(b => b[4] > 0).map(b => [b[0], ...b.slice(1, 4).map(v => v > 0 ? v : b[4]), b[4], b[5]]);
+  if (d.length < 30) throw new Error("일봉 부족");
+  const w = weeklyJ(d, px.w || []), asof = d[d.length - 1][0], wd = dOf(asof).getDay();
+  const prov = monOf(w[w.length - 1][0]) === monOf(asof) && wd >= 1 && wd <= 4, ci = prov ? w.length - 2 : w.length - 1;
+  const cl = d[d.length - 1][4], p20 = d.slice(-21, -1), v20 = p20.reduce((a, b) => a + b[5], 0) / Math.max(1, p20.length);
+  const wr = rsiJ(w.map(b => b[4])), ws = smaJ(wr, 9), dr = rsiJ(d.map(b => b[4])), ds = smaJ(dr, 6), rd = v => v == null ? null : Math.round(v * 10) / 10;
+  const cd = (b, prev) => { const [, o, h, l, c] = b, r = (h - l) || 1; return {o, h, l, c, v: b[5], dir: c > o ? "양봉" : c < o ? "음봉" : "보합", body: Math.round(Math.abs(c - o) / r * 100),
+    uw: Math.round((h - Math.max(o, c)) / r * 100), lw: Math.round((Math.min(o, c) - l) / r * 100), gap: prev ? Math.round((o / prev - 1) * 1e4) / 100 : null, chg: prev ? Math.round((c / prev - 1) * 1e4) / 100 : null, dt: b[0]}; };
+  const mn = (xs, k) => xs.length ? xs.reduce((a, b) => b[k] < a[k] ? b : a) : null, mx = (xs, k) => xs.length ? xs.reduce((a, b) => b[k] > a[k] ? b : a) : null;
+  const l5 = d.slice(-5), s1b = mn(l5, 3), s1 = s1b[3] < cl ? [s1b[3], s1b[0]] : null;
+  const wsh = w.slice(Math.max(0, ci - 3), ci + 1), wsl = w.slice(Math.max(0, ci - 7), ci + 1);
+  let r1 = mn(l5.filter(b => b[2] > cl * 1.01).map(b => [b[2], b[0]]), 0);
+  if (!r1) r1 = mn(wsh.filter(b => b[2] > cl * 1.01).map(b => [b[2], b[0]]), 0);
+  let s2 = s1 ? mx(wsl.filter(b => b[3] <= s1[0] * 0.97).map(b => [b[3], b[0]]), 0) : null;
+  let r2 = r1 ? mn(wsh.filter(b => b[2] >= r1[0] * 1.03).map(b => [b[2], b[0]]), 0) : null;
+  const dtOf = (v, k) => { for (let i = d.length - 1; i >= 0; i--) if (d[i][k] === v) return d[i][0]; return null; };
+  if (s2) s2 = [s2[0], dtOf(s2[0], 3) || s2[1]]; if (r2) r2 = [r2[0], dtOf(r2[0], 2) || r2[1]];
+  const avgC = n => d.slice(-n).reduce((a, b) => a + b[4], 0) / Math.min(n, d.length);
+  return {close: cl, asof, day: cd(d[d.length - 1], d[d.length - 2][4]), w_last: cd(w[ci], w[ci - 1][4]), w_prov: prov ? cd(w[w.length - 1], w[ci][4]) : null,
+    volx: v20 ? Math.round(d[d.length - 1][5] / v20 * 100) / 100 : null, v20: Math.round(v20), wrsi_c: rd(wr[ci]), wrsi_p: prov ? rd(wr[wr.length - 1]) : null, wsig: rd(ws[ws.length - 1]),
+    drsi: rd(dr[dr.length - 1]), dsig: rd(ds[ds.length - 1]), dcross: dr[dr.length - 1] > ds[ds.length - 1] && dr[dr.length - 2] <= ds[ds.length - 2],
+    s1, s2, r1, r2, lc: s1 ? rdnJ(s1[0] * 0.995, us) : null,
+    trend_w: w[ci][2] < w[ci - 1][2] && w[ci][3] < w[ci - 1][3] ? "고점·저점 하락" : w[ci][2] > w[ci - 1][2] && w[ci][3] > w[ci - 1][3] ? "고점·저점 상승" : "혼조",
+    m20: avgC(20), m60: avgC(60),
+    s: {d: d.slice(-90), w: w.slice(-52), dr: dr.slice(-90).map(rd), ds: ds.slice(-90).map(rd), wr: wr.slice(-52).map(rd), ws: ws.slice(-52).map(rd), wprov: prov}};
+}
+async function holdOf(it) {
+  const k = (it.us ? "US:" : "") + it.c; if (HC[k]) return HC[k];
+  try {
+    const r = await fetch(it.us ? `us/${encodeURIComponent(it.c)}.json` : `${MM}px/${it.c}.json`, {cache: "no-store"});
+    if (!r.ok) throw new Error(it.us ? "미국 일봉 없음" : "시세 없음(시총 1,000억 미만)");
+    const px = await r.json(), h = holdJ(px, !!it.us);
+    if (it.us) { h.n = px.n || it.c; h.sec = "미국 주식"; h.short = px.short || null; }
+    else { try { await ensureKRM(); } catch (e) {} const y = KRM && KRM._m[it.c]; h.n = y ? y[1] : it.c; h.sec = y ? y[5] : ""; }
+    return HC[k] = h;
+  } catch (e) { return HC[k] = {err: e.message, n: it.c}; }
+}
+let invSeq = 0;
+async function renderInv() {
+  const seq = ++invSeq, pf = pfGet(), fx = D.meta.fx ? D.meta.fx.price : null;
+  if (!pf.list.length) { $("#pfbox").innerHTML = `<div class="big"><span>보유 종목 없음</span><b class="s">—</b></div><div style="margin-top:10px"><button class="btn p" id="pfedit">보유 입력</button></div>`; $("#stab").innerHTML = ""; $("#hchips").innerHTML = ""; $("#hbox").innerHTML = ""; $("#pfedit").addEventListener("click", editPf); return; }
+  $("#pfbox").innerHTML = `<div class="empty">보유종목 계산 중</div>`;
+  const items = await Promise.all(pf.list.map(async it => ({it, h: await holdOf(it)})));
+  if (seq !== invSeq) return;
+  const rows = items.map(({it, h}) => {
+    const p = pf[it.c] || {}, q = +p.q || 0, close = h.err ? null : h.close;
+    const val = close == null ? null : it.us ? (fx ? q * close * fx : null) : q * close;
+    const cost = !q ? null : it.us ? (p.avgk ? q * p.avgk : p.avg && fx ? q * p.avg * fx : null) : (p.avg ? q * p.avg : null);
+    const pnl = cost != null && val != null ? val - cost : null;
+    return {c: it.c, us: !!it.us, n: h.n || it.c, sec: h.sec || "", q, avg: +p.avg || null, close, val, cost, pnl, ret: pnl != null && cost ? pnl / cost * 100 : null, approx: it.us && !p.avgk && p.avg, h};
+  });
+  const cash = (+pf.cash_krw || 0) + (+pf.cash_usdk || 0) + (+pf.cash_etc || 0), held = rows.filter(r => r.q && r.val != null);
+  const tot = held.reduce((a, r) => a + r.val, 0) + cash, cost = held.reduce((a, r) => a + (r.cost || 0), 0), pnl = held.reduce((a, r) => a + (r.pnl || 0), 0);
+  const F = (r, v) => v == null ? "–" : r.us ? "$" + f(v, 2) : f(v);
   if (!held.length) {
-    $("#pfbox").innerHTML = `<div class="big"><span>보유 입력 전</span><b class="s">—</b><div class="row"><span>수량·평단·예수금을 넣으면 평가액·손익·비중 계산</span></div></div><div style="margin-top:10px"><button class="btn p" id="pfedit">보유 입력</button></div>`;
+    $("#pfbox").innerHTML = `<div class="big"><span>수량 입력 전</span><b class="s">—</b><div class="row"><span>수량·평단·예수금을 넣으면 평가액·손익·비중 계산</span></div></div><div style="margin-top:10px"><button class="btn p" id="pfedit">보유 입력</button></div>`;
   } else {
-    const ws = [...held.map(r => [r.n, r.val / tot * 100]), ["현금", cash / tot * 100]];
-    const bySec = {}; held.forEach(r => bySec[r.sec] = (bySec[r.sec] || 0) + r.val / tot * 100);
-    const top = Object.entries(bySec).sort((a, b) => b[1] - a[1])[0];
+    const ws = [...held.map(r => [r.n, r.val / tot * 100]), ["현금", cash / tot * 100]], bySec = {};
+    held.forEach(r => bySec[r.sec] = (bySec[r.sec] || 0) + r.val / tot * 100);
+    const top = Object.entries(bySec).sort((a, b) => b[1] - a[1])[0], ss = D.sectors.find(z => z.n === top[0]);
     $("#pfbox").innerHTML = `<div class="big"><span>총 평가자산 · 종가×수량 + 예수금${fx ? ` · 환율 ${f(fx, 1)}` : ""}</span><b>${f(tot)}원</b>
       <div class="row"><span>평가손익</span><span class="${cl(pnl)}">${pnl < 0 ? "−" : "+"}${f(Math.abs(pnl))}원 (${pc(cost ? pnl / cost * 100 : null, 2)})</span></div>
-      <div class="row"><span>현금</span><span>${f(cash)}원 (${pc(cash / tot * 100, 2).replace("+", "")})</span></div></div>
+      <div class="row"><span>현금</span><span>${f(cash)}원 (${(cash / tot * 100).toFixed(2)}%)</span></div></div>
       <div class="wbar">${ws.map((w, i) => `<i style="width:${w[1]}%;background:${COLS[Math.min(i, COLS.length - 1)]}"></i>`).join("")}</div>
       <div class="leg">${ws.map((w, i) => `<span><i style="background:${COLS[Math.min(i, COLS.length - 1)]}"></i>${esc(w[0])} <b class="n">${w[1].toFixed(2)}%</b></span>`).join("")}</div>
-      <p class="huse"><b>집중도</b>${esc(top[0])} ${top[1].toFixed(2)}%${(() => { const s = D.sectors.find(z => z.n === top[0]); return s ? ` · 이 업종 5일 KOSPI 대비 <span class="${cl(s.rs5)}">${pp(s.rs5)}</span>` : ""; })()}</p>
+      <p class="huse"><b>집중도</b>${esc(top[0])} ${top[1].toFixed(2)}%${ss ? ` · 이 업종 5일 KOSPI 대비 <span class="${cl(ss.rs5)}">${pp(ss.rs5)}</span>` : ""}</p>
       <div class="scroll"><table><tr><th>종목</th><th class="n">수량</th><th class="n">평단</th><th class="n">종가</th><th class="n">평가액</th><th class="n">수익률</th></tr>
-      ${held.map(r => `<tr><td>${esc(r.n)}<div class="cc">${r.us ? "USD" : r.c}</div></td><td class="n">${f(r.q)}</td><td class="n">${r.us ? (r.avg ? "$" + f(r.avg, 2) : "–") : f(r.avg)}</td><td class="n">${r.us ? "$" + f(r.close, 2) : f(r.close)}</td><td class="n">${f(r.val)}</td><td class="n ${cl(r.ret)}">${pc(r.ret, 2)}${r.approx ? '<div class="cc">현재 환율 근사</div>' : ""}</td></tr>`).join("")}</table></div>
+      ${held.map(r => `<tr><td>${esc(r.n)}<div class="cc">${r.us ? "USD" : r.c}</div></td><td class="n">${f(r.q)}</td><td class="n">${F(r, r.avg)}</td><td class="n">${F(r, r.close)}</td><td class="n">${f(r.val)}</td><td class="n ${cl(r.ret)}">${pc(r.ret, 2)}${r.approx ? '<div class="cc">현재 환율 근사</div>' : ""}</td></tr>`).join("")}</table></div>
       <div class="cc" style="margin-top:4px">종가는 사이트 수집 종가(국내 네이버·미국 Yahoo) · 증권사 화면 평가액과 조금 다를 수 있음</div>
       <div style="margin-top:10px"><button class="btn" id="pfedit">보유 수정</button></div>`;
   }
   $("#pfedit").addEventListener("click", editPf);
-  const all = [...Object.entries(D.hold_kr).map(([c, h]) => [c, h, false]), ...Object.entries(D.hold_us).map(([c, h]) => [c, h, true])];
-  const avgOf = c => { const p = (pf[c] || {}); return +p.avg || null; };
-  $("#stab").innerHTML = `<tr><th>종목</th><th class="n">Loss Cut</th><th class="n">1차 매도</th><th class="n">2차 매도</th><th>평단 대비</th></tr>` +
-    all.map(([c, h, us]) => { const a = avgOf(c), F = v => v == null ? "–" : us ? "$" + f(v, 2) : f(v);
-      const tag = !a ? '<span class="s">평단 미입력</span>' : h.r1 && h.r1[0] < a ? '<span class="d">손실 축소 구간</span>' : `<span class="u">${pc(h.r1 && pct(h.r1[0], a))}${h.r2 ? " · " + pc(pct(h.r2[0], a)) : ""}</span>`;
-      return `<tr><td>${esc(h.n || c)}</td><td class="n">${F(h.lc)}</td><td class="n">${F(h.r1 && h.r1[0])}</td><td class="n">${F(h.r2 && h.r2[0])}</td><td>${tag}</td></tr>`; }).join("") +
-    (D.meta.errs.length ? `<tr><td colspan="5" class="cc">미확보: ${esc(D.meta.errs.join(" · "))}</td></tr>` : "");
-  let hc = store.get("jps_h", all.length ? all[0][0] : null); if (!all.some(a => a[0] === hc) && all.length) hc = all[0][0];
+  $("#stab").innerHTML = `<tr><th>종목</th><th class="n">Loss Cut</th><th class="n">1차 매도</th><th class="n">2차 매도</th><th>평단 대비</th></tr>` + rows.map(r => {
+    const h = r.h; if (h.err) return `<tr><td>${esc(r.n)}</td><td colspan="4" class="cc">미확보 · ${esc(h.err)}</td></tr>`;
+    const a = r.avg, tag = !a ? '<span class="s">평단 미입력</span>' : h.r1 && h.r1[0] < a ? '<span class="d">손실 축소 구간</span>' : `<span class="u">${pc(h.r1 && pct(h.r1[0], a))}${h.r2 ? " · " + pc(pct(h.r2[0], a)) : ""}</span>`;
+    return `<tr><td>${esc(r.n)}</td><td class="n">${F(r, h.lc)}</td><td class="n">${F(r, h.r1 && h.r1[0])}</td><td class="n">${F(r, h.r2 && h.r2[0])}</td><td>${tag}</td></tr>`; }).join("");
+  const ok = rows.filter(r => !r.h.err);
+  let hc = store.get("jps_h", null); if (!ok.some(r => r.c === hc)) hc = ok.length ? ok[0].c : null;
   const hdraw = () => {
-    $("#hchips").innerHTML = all.map(([c, h]) => `<button class="chip${hc === c ? " on" : ""}" data-h="${c}">${esc(h.n || c)}</button>`).join("");
-    const it = all.find(a => a[0] === hc); if (!it) { $("#hbox").innerHTML = `<div class="empty">보유 종목 없음</div>`; return; }
-    $("#hbox").innerHTML = holdHTML(it[0], it[1], it[2], avgOf(it[0]));
-    bindChart("hfig", it[1].s, holdLevels(it[1], avgOf(it[0])), it[2]);
+    $("#hchips").innerHTML = ok.map(r => `<button class="chip${hc === r.c ? " on" : ""}" data-h="${esc(r.c)}">${esc(r.n)}</button>`).join("");
+    const r = ok.find(z => z.c === hc); if (!r) { $("#hbox").innerHTML = `<div class="empty">분석할 종목 없음</div>`; return; }
+    $("#hbox").innerHTML = holdHTML(r.c, r.h, r.us, r.avg); bindChart("hfig", r.h.s, holdLevels(r.h, r.avg), r.us);
   };
   $("#hchips").onclick = e => { const b = e.target.closest(".chip"); if (b) { hc = b.dataset.h; store.set("jps_h", hc); hdraw(); } };
   hdraw();
@@ -568,22 +631,43 @@ function holdHTML(c, h, us, avg) {
   <div class="sec">— 종합</div><ul class="why">${sum.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
 }
 function editPf() {
-  const pf = store.get("jps_pf", {});
-  const v = (c, k) => esc((pf[c] || {})[k] ?? "");
-  const kr = Object.entries(D.hold_kr).map(([c, h]) => `<h3>${esc(h.n)} <span class="cc">${c}</span></h3><div class="two"><label>수량(주)<input inputmode="numeric" data-c="${c}" data-k="q" value="${v(c, "q")}"></label><label>평단(원)<input inputmode="decimal" data-c="${c}" data-k="avg" value="${v(c, "avg")}"></label></div>`).join("");
-  const us = Object.keys(D.hold_us).map(t => `<h3>${esc(t)}</h3><div class="two"><label>수량(주)<input inputmode="numeric" data-c="${t}" data-k="q" value="${v(t, "q")}"></label><label>평단($)<input inputmode="decimal" data-c="${t}" data-k="avg" value="${v(t, "avg")}"></label></div><label>원화 환산 평단(원, 선택) · 증권사 화면의 원화 취득단가<input inputmode="decimal" data-c="${t}" data-k="avgk" value="${v(t, "avgk")}"></label>`).join("");
-  openWin("보유 입력", `<div class="form">${kr}${us}<h3>현금</h3><label>원화 예수금(원)<input inputmode="numeric" data-k="cash_krw" value="${esc(pf.cash_krw ?? "")}"></label><label>외화 예수금 원화 환산(원)<input inputmode="numeric" data-k="cash_usdk" value="${esc(pf.cash_usdk ?? "")}"></label><label>기타 예수금(ISA 등, 원)<input inputmode="numeric" data-k="cash_etc" value="${esc(pf.cash_etc ?? "")}"></label>
-    <p class="cc" style="margin-top:12px">이 기기 브라우저에만 저장 · 저장소·서버로 보내지 않음 · 브라우저 데이터를 지우면 함께 지워짐</p>
-    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn p" id="pfsave">저장</button><button class="btn" id="pfclear">모두 지우기</button></div></div>`, () => {
-    $("#pfsave").addEventListener("click", () => {
-      const out = {};
-      document.querySelectorAll("#winbody input").forEach(i => { const val = i.value.replace(/[, ]/g, ""); if (val === "" || isNaN(+val)) return; if (i.dataset.c) (out[i.dataset.c] = out[i.dataset.c] || {})[i.dataset.k] = +val; else out[i.dataset.k] = +val; });
-      store.set("jps_pf", out); closeWin(); renderInv();
+  const pf = pfGet(), F = {list: pf.list.map(x => ({...x})), v: JSON.parse(JSON.stringify(pf)), mk: "kr"};
+  const nameOf = it => it.us ? ((USIDX || []).find(z => z[0] === it.c) || [0, it.c])[1] : (KRM && KRM._m[it.c] ? KRM._m[it.c][1] : it.c);
+  const val = (c, k) => esc((F.v[c] || {})[k] ?? "");
+  const readForm = () => document.querySelectorAll("#winbody input[data-k]").forEach(i => { const v = i.value.replace(/[, ]/g, ""); const tgt = i.dataset.c ? (F.v[i.dataset.c] = F.v[i.dataset.c] || {}) : F.v; if (v === "" || isNaN(+v)) delete tgt[i.dataset.k]; else tgt[i.dataset.k] = +v; });
+  const body = () => `<div class="form">
+    ${F.list.map((it, i) => `<h3 style="display:flex;justify-content:space-between;align-items:center">${esc(nameOf(it))} <span class="cc">${esc(it.c)}${it.us ? " · 미국" : ""}</span><button class="rb" data-rm="${i}" aria-label="${esc(nameOf(it))} 빼기" style="margin-left:auto">✕</button></h3>
+      <div class="two"><label>수량(주)<input inputmode="numeric" data-c="${esc(it.c)}" data-k="q" value="${val(it.c, "q")}"></label><label>평단(${it.us ? "$" : "원"})<input inputmode="decimal" data-c="${esc(it.c)}" data-k="avg" value="${val(it.c, "avg")}"></label></div>
+      ${it.us ? `<label>원화 환산 평단(원, 선택) · 증권사 화면의 원화 취득단가<input inputmode="decimal" data-c="${esc(it.c)}" data-k="avgk" value="${val(it.c, "avgk")}"></label>` : ""}`).join("") || `<p class="cc" style="margin-top:12px">보유 종목 없음</p>`}
+    <h3>종목 추가</h3>
+    <div class="chips"><button class="chip${F.mk === "kr" ? " on" : ""}" data-mk="kr">국내</button><button class="chip${F.mk === "us" ? " on" : ""}" data-mk="us">미국</button></div>
+    <div class="srch" style="margin-top:4px"><input id="pfq" placeholder="${F.mk === "kr" ? "종목명 · 코드" : "티커 · 영문 이름"}" autocomplete="off" inputmode="search"><div class="sug" id="pfsug"></div></div>
+    <p class="cc">${F.mk === "kr" ? "국내: 시총 1,000억 이상은 차트·매도 레벨까지 계산" : "미국: 시총 상위 100 종목에서 선택 · 그 밖의 종목은 추가 요청"}</p>
+    <h3>현금</h3><label>원화 예수금(원)<input inputmode="numeric" data-k="cash_krw" value="${esc(F.v.cash_krw ?? "")}"></label><label>외화 예수금 원화 환산(원)<input inputmode="numeric" data-k="cash_usdk" value="${esc(F.v.cash_usdk ?? "")}"></label><label>기타 예수금(ISA 등, 원)<input inputmode="numeric" data-k="cash_etc" value="${esc(F.v.cash_etc ?? "")}"></label>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn p" id="pfsave">저장</button><button class="btn" id="pfcancel">취소</button></div></div>`;
+  const draw = () => {
+    $("#winbody").innerHTML = body();
+    $("#pfq").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase(); if (!q) { $("#pfsug").innerHTML = ""; return; }
+      const have = new Set(F.list.map(x => (x.us ? "US:" : "") + x.c));
+      const hits = F.mk === "kr" ? (KRM ? (KRM.stocks || []).filter(y => (y[1].toLowerCase().includes(q) || y[0].includes(q)) && !have.has(y[0])).slice(0, 6).map(y => [y[0], y[1]]) : [])
+        : (USIDX || []).filter(z => (z[0].toLowerCase().includes(q) || (z[1] || "").toLowerCase().includes(q)) && !have.has("US:" + z[0])).slice(0, 6);
+      $("#pfsug").innerHTML = hits.map(h => `<button data-add="${esc(h[0])}"><span>${esc(h[1])} <span class="cc">${esc(h[0])}</span></span><span class="a cc">추가 +</span></button>`).join("") || `<div class="cc" style="padding:8px">${(F.mk === "kr" ? KRM : USIDX) ? "못 찾음" : "목록 불러오는 중"}</div>`;
     });
-    $("#pfclear").addEventListener("click", () => { store.set("jps_pf", {}); closeWin(); renderInv(); });
+  };
+  openWin("보유 입력", "", () => {
+    draw();
+    ensureKRM().catch(() => {}); loadUSIdx();
+    $("#winbody").onclick = e => {
+      const rm = e.target.closest("[data-rm]"); if (rm) { readForm(); const it = F.list.splice(+rm.dataset.rm, 1)[0]; if (it && !F.list.some(x => x.c === it.c)) delete F.v[it.c]; draw(); return; }
+      const mk = e.target.closest("[data-mk]"); if (mk) { readForm(); F.mk = mk.dataset.mk; draw(); return; }
+      const ad = e.target.closest("[data-add]"); if (ad) { readForm(); F.list.push(F.mk === "us" ? {c: ad.dataset.add, us: true} : {c: ad.dataset.add}); draw(); return; }
+      if (e.target.closest("#pfcancel")) { closeWin(); return; }
+      if (e.target.closest("#pfsave")) { readForm(); const out = {list: F.list}; for (const it of F.list) if (F.v[it.c]) out[it.c] = F.v[it.c]; ["cash_krw", "cash_usdk", "cash_etc"].forEach(k => { if (F.v[k] != null) out[k] = F.v[k]; });
+        store.set("jps_pf", out); closeWin(); renderInv(); }
+    };
   });
 }
-
 /* ---------- 성과 ---------- */
 async function renderLog() {
   let L;

@@ -323,6 +323,30 @@ for c, x in allx.items():
                 "tv20": x.get("tv20"), "ret5": x.get("ret5"), "wrsi": x.get("wrsi"), "wrsi_c": x.get("wrsi_c"), "drsi": x.get("drsi"), "dsig": x.get("dsig"),
                 "dcross": x.get("dcross"), "A": bool(x.get("A") and x["A"]["ok"]), "C": bool(x.get("C") and x["C"]["ok"])})
 
+# ---------------- 종목별 투자자 수급 (네이버 증권: 외국인·기관·개인 순매수 수량, 최근 20거래일) ----------------
+from concurrent.futures import ThreadPoolExecutor
+NH = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", "Referer": "https://m.stock.naver.com/"}
+def num_q(v):
+    try: return int(str(v).replace(",", "").replace("+", ""))
+    except Exception: return None
+def flow(code):
+    for i in range(2):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=20", headers=NH), timeout=15) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            return code, [[x["bizdate"], num_q(x.get("foreignerPureBuyQuant")), num_q(x.get("organPureBuyQuant")), num_q(x.get("individualPureBuyQuant"))] for x in j][::-1]
+        except Exception:
+            time.sleep(0.5)
+    return code, None
+fcodes = list(dict.fromkeys(uni + CFG["hold_kr"]))
+t0 = time.time(); FLOW = {}
+with ThreadPoolExecutor(max_workers=4) as ex:
+    for code, rows_ in ex.map(flow, fcodes):
+        if rows_: FLOW[code] = rows_
+json.dump({"asof": ASOF, "at": NOW.isoformat(timespec="minutes"), "src": "네이버 증권 투자자별 매매동향", "rows": FLOW},
+          open(os.path.join(DOCS, "flow.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(f"[FLOW] 수급 {len(FLOW)}/{len(fcodes)} · {time.time() - t0:.0f}초")
+
 # ---------------- 보유종목용 미국 일봉 (화면에서 직접 추가할 수 있게 시총 상위 N + 설정 종목) ----------------
 # 국내 보유종목 분석은 화면이 JP INVESTMENT의 px/ 파일로 직접 계산 · 수량·평단은 저장소에 올리지 않음
 errs = []

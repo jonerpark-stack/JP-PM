@@ -154,6 +154,11 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .lr span.n{font-size:12px;text-align:right;white-space:nowrap}
 .lr small{display:block;color:var(--sub);font-size:11px}
 .lrh{font:10.5px var(--mono);color:var(--sub);padding:6px 0 2px}
+.flow,.fh{display:grid;grid-template-columns:3.2em repeat(3,minmax(0,1fr));gap:4px;align-items:center;font-size:11.5px}
+.flow{padding:3px 0}.fh{font:10.5px var(--mono);color:var(--sub);text-align:center;margin-top:8px}
+.flow .c{position:relative;height:14px;background:#131d33}
+.flow .c::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3a4a68}
+.flow .c i{position:absolute;top:2px;bottom:2px}
 .form label{display:block;font-size:12px;color:var(--sub);margin-top:10px}
 .form input{width:100%;padding:10px 12px;border-radius:6px;border:1px solid #2c3a57;background:var(--panel);font-size:16px;font-family:var(--mono)}
 .form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
@@ -224,7 +229,7 @@ details.fd>summary::-webkit-details-marker{display:none}
     <tr><td>손절</td><td>장 시작 때 스탑로스</td><td>지지선 이탈, 일봉 종가 기준</td><td class="u">일부 다름</td></tr>
     <tr><td>목표·손익비</td><td>정한 적 없음</td><td>TP1 +10% · TP2 +20% · 2R 이상</td><td class="a">신규</td></tr>
     <tr><td>장기 투자</td><td>시나리오 기반 진입·이탈 · 1/3 분할 익절</td><td>없음</td><td class="a">빠짐</td></tr>
-    <tr><td>수급</td><td>외국인 &gt; 기관 &gt; 프로그램 우선</td><td>종목별 수급 미수집(키움 연동 필요)</td><td class="a">미확보</td></tr>
+    <tr><td>수급</td><td>외국인 &gt; 기관 &gt; 프로그램 우선</td><td>외국인·기관·개인 표시(걸러내기 조건 아님) · 프로그램 미확보</td><td class="a">일부</td></tr>
     </tbody></table></div>
 
   <div class="sec">— 점검 결과 <small>12/8 데이터</small></div>
@@ -244,7 +249,8 @@ details.fd>summary::-webkit-details-marker{display:none}
     <tr><td>종목 목록·업종·지수</td><td>my-market krmkt.json</td><td class="g">사용 중</td></tr>
     <tr><td>미국 보유종목 일봉</td><td>Yahoo 일봉(비공식)</td><td class="g">사용 중</td></tr>
     <tr><td>환율 · 미국 공매도</td><td>my-market rates.json · squeeze.json</td><td class="g">사용 중</td></tr>
-    <tr><td>종목별 투자자 수급</td><td>키움 REST API(고정 IP 필요)</td><td class="a">미수집</td></tr>
+    <tr><td>종목별 수급(외국인·기관·개인)</td><td>네이버 증권 투자자별 매매동향 · 최근 20거래일</td><td class="g">사용 중</td></tr>
+    <tr><td>프로그램 매매·연기금 등 세부 수급</td><td>키움 REST API(고정 IP 필요) 또는 KRX 회원 로그인</td><td class="a">미수집</td></tr>
     <tr><td>보유 잔고</td><td>직접 입력(이 기기에만 저장)</td><td class="a">수동</td></tr>
     </tbody></table></div>
 </section>
@@ -404,10 +410,11 @@ function candDetail(c) {
   <div class="huse"><b>트리거</b>${esc(c.trig_t)} · 기준일 ${c.trig ? "발생" : "미발생"} (일봉 RSI ${r1(c.drsi)} / Signal(6) ${r1(c.dsig)})</div>
   <div class="huse"><b class="o">주의</b>수수료·슬리피지·호가 미반영 · 갭하락 시 손절가 체결 안 될 수 있음</div>
   ${c.fails.length ? `<div class="sec">— 승격 조건</div><ul class="why">${c.fails.map(x => `<li><span class="fail">${esc(x)}</span> → ${esc(promote(x))}</li>`).join("")}</ul>` : ""}
+  <div class="sec">— 수급</div><div id="cflow"><div class="cc" style="padding:8px 0">수급 불러오는 중</div></div>
   <div class="sec">— 실적 Gate</div>${ft}
   <div class="sec">— 근거 3줄</div>
   <ul class="why"><li>${esc(finLine(fi))}</li><li>${esc(patLine(c))}</li><li>거래대금 20일 평균 ${f(c.tv20)}억 · 당일 ${c.tvx}배 · 5일 시장 대비 ${pp(c.rs5)}</li></ul>`;
-  openWin(`${c.n} ${c.c}`, html, () => bindChart("cfig", c.s, lvls));
+  openWin(`${c.n} ${c.c}`, html, () => { bindChart("cfig", c.s, lvls); fillFlow("cflow", c.c); });
 }
 function renderScr() {
   const m = D.meta, k = m.cnt, cs = D.cands, gs = {S: k.gS || 0, A: k.gA || 0, B: k.gB || 0};
@@ -589,7 +596,7 @@ async function renderInv() {
   const hdraw = () => {
     $("#hchips").innerHTML = ok.map(r => `<button class="chip${hc === r.c ? " on" : ""}" data-h="${esc(r.c)}">${esc(r.n)}</button>`).join("");
     const r = ok.find(z => z.c === hc); if (!r) { $("#hbox").innerHTML = `<div class="empty">분석할 종목 없음</div>`; return; }
-    $("#hbox").innerHTML = holdHTML(r.c, r.h, r.us, r.avg); bindChart("hfig", r.h.s, holdLevels(r.h, r.avg), r.us);
+    $("#hbox").innerHTML = holdHTML(r.c, r.h, r.us, r.avg); bindChart("hfig", r.h.s, holdLevels(r.h, r.avg), r.us); if (!r.us) fillFlow("hflow", r.c);
   };
   $("#hchips").onclick = e => { const b = e.target.closest(".chip"); if (b) { hc = b.dataset.h; store.set("jps_h", hc); hdraw(); } };
   hdraw();
@@ -618,7 +625,7 @@ function holdHTML(c, h, us, avg) {
   return `<div class="huse" style="margin-top:10px"><b>${esc(h.n || c)}</b><span class="n">${F(close)}</span> <span class="${cl(dy.chg)}">${pc(dy.chg, 2)}</span>${avg ? ` · 평단 ${F(avg)} · 평단 대비 <span class="${cl(pct(close, avg))}">${pc(pct(close, avg), 2)}</span>` : " · 평단 미입력"}</div>
   <div class="sec">— 수급</div>
   ${us ? (sh ? `<div class="kv"><span>공매도 잔고</span><b>${f(sh.si / 1e6, 1)}백만주</b><span>직전 대비</span><b class="${cl(sh.sichg)}">${pc(sh.sichg * 100)}</b><span>숏커버 일수</span><b>${(+sh.dtc).toFixed(2)}일</b><span>일별 공매도 비중</span><b>${(sh.svr * 100).toFixed(1)}%</b></div><div class="cc" style="margin-top:4px">FINRA 잔고 기준일 ${esc(sh.si_date)} · Reg SHO ${esc(sh.regsho_date)} · 미국은 투자자별 확정 순매수 통계 없음</div>` : `<div class="miss"><b>미확보</b> 공매도 데이터 없음</div>`)
-     : `<div class="miss"><b>미확보</b> 종목별 개인·외국인·기관·프로그램 순매수 · 키움 REST 수집 연결 후 표시</div>`}
+     : `<div id="hflow"><div class="cc" style="padding:8px 0">수급 불러오는 중</div></div>`}
   <div class="sec">— 일봉 · 주봉</div>
   ${chartBlock("hfig", h.s, leg([["평단", LC.avg], ["LC", "#dbe2ea"], ["1차·2차 매도", LC.tp], ["2차 지지", LC.sup]]))}
   <table><tr><th>구분</th><th>캔들</th><th class="n">시·고·저·종</th></tr>
@@ -668,6 +675,26 @@ function editPf() {
     };
   });
 }
+/* ---------- 종목별 수급 (flow.json: [날짜, 외국인, 기관, 개인] 순매수 수량) ---------- */
+let FLOW = null, flowP = null;
+const loadFlow = () => flowP || (flowP = fetch("flow.json", {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(j => FLOW = j).catch(() => null));
+function flowHTML(c) {
+  const rs = FLOW && FLOW.rows && FLOW.rows[c];
+  if (!rs || rs.length < 2) return `<div class="miss"><b>미확보</b> 이 종목 수급 데이터 없음(시총 1,000억 미만 등)</div>`;
+  const L = rs[rs.length - 1], P = rs[rs.length - 2], last = rs.slice(-10), K = [1, 2, 3], NM = ["", "외국인", "기관", "개인"];
+  const mx = Math.max(1, ...last.flatMap(r => K.map(k => Math.abs(r[k] || 0))));
+  const sum = (n, k) => rs.slice(-n).reduce((a, r) => a + (r[k] || 0), 0);
+  const streak = k => { const sg = Math.sign(L[k] || 0); if (!sg) return "—"; let n = 0; for (let i = rs.length - 1; i >= 0 && Math.sign(rs[i][k] || 0) === sg; i--) n++; return `${sg > 0 ? "매수" : "매도"} ${n}일`; };
+  const turn = k => L[k] > 0 && P[k] < 0 ? "순매수 전환" : L[k] < 0 && P[k] > 0 ? "순매도 전환" : "";
+  const cell = v => `<span class="c"><i style="${(v || 0) >= 0 ? `left:50%;width:${(v || 0) / mx * 50}%;background:var(--up)` : `right:50%;width:${-v / mx * 50}%;background:var(--down)`}"></i></span>`;
+  const tr = (t, fn) => `<tr><td>${t}</td>${K.map(k => { const v = fn(k); return `<td class="n ${cl(v)}">${f(v)}</td>`; }).join("")}</tr>`;
+  const tags = K.map(k => turn(k) ? `<span class="tag k">${NM[k]} ${turn(k)}</span>` : "").join("");
+  return `<div class="fh"><span></span><span>외국인</span><span>기관</span><span>개인</span></div>` + last.map(r => `<div class="flow"><span class="n s">${md(r[0])}</span>${cell(r[1])}${cell(r[2])}${cell(r[3])}</div>`).join("") +
+    `<table><tr><th>순매수(주)</th><th class="n">외국인</th><th class="n">기관</th><th class="n">개인</th></tr>${tr(md(L[0]) + " 당일", k => L[k])}${tr("최근 5거래일", k => sum(5, k))}${tr(`최근 ${rs.length}거래일`, k => sum(rs.length, k))}
+    <tr><td>연속</td>${K.map(k => `<td class="n">${streak(k)}</td>`).join("")}</tr></table>${tags ? `<div style="margin-top:6px">${tags}</div>` : ""}
+    <div class="cc" style="margin-top:4px">네이버 증권 투자자별 매매동향 · 당일 값은 장 마감 뒤 조금 바뀔 수 있음 · 외국인 수치는 증권사 화면과 조금 다를 수 있음 · 프로그램 매매·연기금 등 세부는 미확보</div>`;
+}
+async function fillFlow(id, c) { await loadFlow(); const el = document.getElementById(id); if (el) el.innerHTML = flowHTML(c); }
 /* ---------- 성과 ---------- */
 async function renderLog() {
   let L;
@@ -741,6 +768,7 @@ function wDetail(c, y) {
   return `<div class="wbody">${m && m.p && y[6] ? `<div class="cc" style="margin-top:2px">${m.d} 추가 · ${f(m.p)}원 → 현재 ${f(y[6])}원</div>` : ""}
     ${stage}${lsc}
     ${chartBlock("wfig-" + c, {wprov: false}, "")}
+    <div class="sec">— 수급</div><div id="wflow-${c}"><div class="cc" style="padding:8px 0">수급 불러오는 중</div></div>
     <div class="sec">— 공시 ${ds.length}</div>${ds.slice(0, 6).map(x => `<a class="lnk" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(x.rno)}" target="_blank" rel="noopener">${md(x.dt)} ${esc(x.nm)}</a>`).join("") || `<div class="cc">최근 공시 없음${DART ? "" : " · 불러오는 중"}</div>`}
     <div class="sec">— 리포트 ${rs.length}</div>${rs.slice(0, 5).map(x => `<a class="lnk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.date)} ${esc(x.title)} <span class="s">${esc(x.by)}</span></a>`).join("") || `<div class="cc">관련 리포트 없음${RPS ? "" : " · 불러오는 중"}</div>`}
     <a class="lnk s" href="https://m.stock.naver.com/domestic/stock/${c}" target="_blank" rel="noopener">네이버 종목 화면 ›</a></div>`;
@@ -765,7 +793,7 @@ function renderWatch() {
         <button class="rb" data-wc="${c}" aria-label="스윙·장기 바꾸기">⇄</button><button class="rb" data-wd="${c}" aria-label="삭제">✕</button></div>${open ? wDetail(c, y) : ""}</div>`; }).join("") || `<div class="cc" style="padding:6px 0">없음</div>`); };
   $("#wlist").innerHTML = sec("s", "스윙 (1~2주)", "직접 추가한 종목") + sec("l", "장기보유", "직접 추가한 종목");
   $("#wcount").textContent = `${W2.length}종목`;
-  if (wOpen) wChart(wOpen);
+  if (wOpen) { wChart(wOpen); fillFlow("wflow-" + wOpen, wOpen); }
 }
 function wAdd(c, cat) {
   const y = stOf(c); if (!y) return;

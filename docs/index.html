@@ -673,19 +673,51 @@ $("#sug").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const x = ALL.find(z => z.c === b.dataset.c); $("#sug").innerHTML = ""; $("#q").value = x.n; showChk(x);
 });
 function showChk(x) {
+  CHKX = x;
   $("#chk").innerHTML = `<div class="chk"><div class="ch"><div><div class="cn">${esc(x.n)}</div><div class="cc">${x.c} · ${esc(x.sec)}</div></div><div class="cp">${f(x.close)}<small class="${cl(x.chg)}">${pc(x.chg, 2)}</small></div></div>
     <div class="steps">${STG.map((t, i) => `<i class="${i < x.st ? "on" : ""}" title="${t}"></i>`).join("")}</div>
     <div class="cc">${STG.map((t, i) => (i < x.st ? "✓ " : "· ") + t).join("  ")}</div>
     <div class="huse"><b>${x.st}/5단계</b>${esc(x.why)}</div>
     ${scoreHTML(x.sc)}
     <div class="kv"><span>실적</span><b>${x.g1 === "pass" ? "통과" : x.g1 === "fail" ? "탈락" : "미검증"}</b><span>거래대금</span><b>${f(x.tv20)}억</b><span>주봉 RSI</span><b>${r1(x.wrsi_c)} / ${r1(x.wrsi)}</b><span>일봉 RSI·Sig</span><b>${r1(x.drsi)} / ${r1(x.dsig)}</b></div>
-    <ul class="why"><li>${esc(finLine(x.fin))}</li>${x.dcross ? "<li>일봉 RSI가 Signal(6) 상향 돌파(기존 스윙 신호)</li>" : ""}${x.f5 != null ? `<li>5일 순매수 / 20일 평균 거래량: 외국인 ${pc(x.f5 * 100)} · 기관 ${pc(x.o5 * 100)}</li>` : ""}${x.lv && x.lv.tp1 ? `<li>지금 가격 기준 TP1 ${f(x.lv.tp1)}(${pc(x.lv.up1)}) · 손절 ${f(x.lv.stop)} · ${x.lv.r1}R</li>` : ""}</ul></div>`;
+    <ul class="why"><li>${esc(finLine(x.fin))}</li>${x.dcross ? "<li>일봉 RSI가 Signal(6) 상향 돌파(기존 스윙 신호)</li>" : ""}${x.f5 != null ? `<li>5일 순매수 / 20일 평균 거래량: 외국인 ${pc(x.f5 * 100)} · 기관 ${pc(x.o5 * 100)}</li>` : ""}${x.lv && x.lv.tp1 ? `<li>지금 가격 기준 TP1 ${f(x.lv.tp1)}(${pc(x.lv.up1)}) · 손절 ${f(x.lv.stop)} · ${x.lv.r1}R</li>` : ""}</ul>
+    <div class="btns"><button class="btn p" data-sw="1">차트 · 타점 · 진입 타이밍 보기</button></div></div>`;
 }
 async function renderTop() {
   const T = D.top || [];
   $("#toplist").innerHTML = T.length ? T.map((t, i) => `<div class="trow" data-tc="${t.c}"><span class="n s" style="width:1.6em">${i + 1}</span><div style="flex:1;min-width:0"><b>${esc(t.n)}</b><div class="cc">${t.c} · ${esc(t.sec)} · ${t.st}/5단계</div></div><b class="n ${cl(t.chg)}" style="font-size:12px">${pc(t.chg, 2)}</b><span class="scb">${Math.round(t.sc.t)}점</span></div>`).join("") : `<div class="empty">점수 없음</div>`;
 }
-$("#toplist").addEventListener("click", e => { const r = e.target.closest("[data-tc]"); if (!r) return; const t = (D.top || []).find(z => z.c === r.dataset.tc); if (!t) return; $("#q").value = t.n; showChk(t); document.getElementById("chk").scrollIntoView({behavior: "smooth", block: "center"}); });
+$("#toplist").addEventListener("click", e => { const r = e.target.closest("[data-tc]"); if (!r) return; const t = (D.top || []).find(z => z.c === r.dataset.tc); if (t) stockWin(t); });
+$("#chk").addEventListener("click", e => { const b = e.target.closest("[data-sw]"); if (b && CHKX) stockWin(CHKX); });
+let CHKX = null;
+/* 종목 상세 창: 후보면 후보 상세, 아니면 차트·점수 구성·타점·진입 타이밍·수급 */
+async function stockWin(x) {
+  const cd = D.cands.find(z => z.c === x.c); if (cd) { candDetail(cd); return; }
+  const lv = x.lv || {}, F = v => v == null ? "–" : f(v), stepTxt = STG.map((t, i) => (i < x.st ? "✓ " : "✗ ") + t).join(" · ");
+  const trg = x.dcross ? `<b class="g">발생</b> 일봉 RSI ${r1(x.drsi)}가 Signal(6) ${r1(x.dsig)}을 상향 돌파` : x.drsi > x.dsig ? `<b class="a">대기</b> RSI ${r1(x.drsi)}가 Signal ${r1(x.dsig)} 위 · 이미 돌파 후` : `<b class="s">미발생</b> RSI ${r1(x.drsi)} < Signal ${r1(x.dsig)} · 상향 돌파를 기다림`;
+  const wk = x.A ? "A형 충족(완료 주봉 RSI 50 상향 돌파 3주 이내)" : x.C ? "C형 충족(60일 박스 돌파 + 거래대금 증가)" : `A형·C형 미충족 · 완료 주봉 RSI ${r1(x.wrsi_c)}${x.wrsi_c != null && x.wrsi_c < 50 ? " → 50 상향 돌파가 필요" : x.wrsi_c > 65 ? " → 이미 많이 올라 A형 범위(65 이하) 밖" : ""}`;
+  const judge = x.st >= 3 ? "후보 조건 충족" : `[추론] ${x.st + 1}단계(${STG[x.st]})가 풀리기 전에는 스윙 후보 아님 · 점수가 높아도 지금 진입 근거는 약함`;
+  openWin(`${x.n} · ${x.st}/5단계`, `<div class="huse" style="margin-top:12px"><b>${Math.round(x.sc.t)}점</b>${esc(x.sec)} · 종가 ${F(x.close)} <span class="${cl(x.chg)}">${pc(x.chg, 2)}</span></div>
+    <div id="swfig-wrap"><div class="cc" style="padding:10px 0">차트 불러오는 중</div></div>
+    <div class="sec">— 점수 구성</div>${scoreHTML(x.sc)}
+    <div class="sec">— 손절 · 목표</div>
+    ${lv.stop || lv.tp1 ? `<table><tr><th>항목</th><th class="n">가격</th><th class="n">종가 대비</th></tr>
+      <tr><td>손절</td><td class="n">${F(lv.stop)}</td><td class="n d">${lv.stop ? pc(pct(lv.stop, x.close)) : "–"}</td></tr>
+      <tr><td>TP1</td><td class="n">${F(lv.tp1)}</td><td class="n u">${pc(lv.up1)}</td></tr></table>
+      <div class="kv"><span>손익비(TP1)</span><b>${lv.r1 ?? "–"}R</b><span>손절폭/ATR</span><b>${lv.satr ?? "–"}배</b></div>
+      <div class="cc" style="margin-top:4px">손절 = 미이탈 지지선 −0.5% · TP1 = 가장 가까운 저항선 · 일봉 종가 기준 · 손절폭/ATR 1배 미만이면 하루 흔들림에 걸릴 수 있음</div>` : `<div class="miss"><b>미계산</b> 가까운 지지·저항선이 없어 타점 없음</div>`}
+    <div class="sec">— 진입 타이밍</div>
+    <div class="huse"><b>단계</b>${stepTxt}</div>
+    <ul class="why"><li>걸린 이유: ${esc(x.why)}</li><li>주봉: ${esc(wk)}</li><li>일봉 트리거: ${trg}</li><li>${esc(finLine(x.fin))}</li>${x.ret5 > 20 ? `<li class="fail">5일 ${pc(x.ret5)} 과열 → 추격 금지 구간</li>` : ""}</ul>
+    <div class="huse"><b>판단</b>${judge}</div>
+    <div class="sec">— 수급</div><div id="swflow"><div class="cc" style="padding:8px 0">불러오는 중</div></div>`, async () => {
+      fillFlow("swflow", x.c);
+      const P = await pxOf(x.c, false), wrap = document.getElementById("swfig-wrap"); if (!wrap) return;
+      if (!P) { wrap.innerHTML = `<div class="miss"><b>차트</b> 시세 없음</div>`; return; }
+      const L = []; if (lv.stop) L.push({v: lv.stop, t: "손절", c: LC.stop}); if (lv.tp1) L.push({v: lv.tp1, t: "TP1", c: LC.tp});
+      wrap.innerHTML = chartBlock("swfig", {wprov: false}, leg([["손절", LC.stop], ["TP1", LC.tp]])); bindChart("swfig", seriesJ(P.raw), L);
+    });
+}
 
 /* ---------- 보유종목 ---------- */
 /* 보유 목록·수량·평단·예수금은 이 기기에만 저장(jps_pf) · 분석은 국내 = JP INVESTMENT px/, 미국 = us/ 일봉으로 화면에서 직접 계산 */

@@ -4,8 +4,8 @@ name: JP SCREENING 갱신
 # 계산 코드·설정을 바꿔 올리면 바로 한 번 실행
 on:
   schedule:
-    - cron: "10 11 * * 1-5"
-    - cron: "40 11 * * 1-5"
+    - cron: "10 21 * * 1-5"   # 06:10 KST 화~토: 미국장 마감(06:00) 뒤
+    - cron: "10 11 * * 1-5"   # 20:10 KST 월~금: 한국 애프터장(NXT 20:00) 마감 뒤
   workflow_dispatch: {}
   push:
     branches: [main]

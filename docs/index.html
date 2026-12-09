@@ -141,7 +141,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div class="huse"><b>어떻게 읽나</b>위에서 아래로 한 단계씩 거른 종목 수 · 데이터 없음(미검증)과 실제 탈락을 나눠 셈</div>
   <div id="fun"></div>
   <div class="sec">— 신규 후보 <small id="ccount"></small></div>
-  <div class="huse"><b>언제 보나</b>평일 20시 이후 · S = 트리거까지 발생 · A = 가격·손익비 충족, 트리거 대기 · B = 관심(미달 항목 표시)</div>
+  <div class="huse"><b>언제 보나</b>하루 두 번 갱신: 20:10(한국 애프터장 마감 뒤, 월~금) · 06:10(미국장 마감 뒤, 화~토 · 미국 종목·S&P·환율) · S = 트리거까지 발생 · A = 가격·손익비 충족, 트리거 대기 · B = 관심(미달 항목 표시)</div>
   <div class="chips" id="gchips"></div>
   <div id="clist"><div class="empty">불러오는 중</div></div>
   <div class="sec">— 관찰: A형 직전 <small>주봉 RSI 45~50</small></div>
@@ -597,6 +597,8 @@ function candDetail(c) {
    <tr><td>TP2</td><td class="n">${f(lv.tp2)}</td><td class="n u">${pc(lv.up2)}</td><td>${esc(lv.tp2_b || "근거 고점 없음")}</td></tr></table>
   <div class="kv"><span>R(TP1)</span><b>${lv.r1 ?? "–"}R</b><span>R(TP2)</span><b>${lv.r2 ?? "–"}R</b><span>ATR(14)</span><b>${f(c.atr)}</b><span>손절폭/ATR</span><b>${lv.satr ?? "–"}배</b>
    <span>원화 예수금 기준</span><b>${qty == null ? "예수금 미입력" : f(qty) + "주"}</b><span>손절 시 손실</span><b class="d">${qty ? "−" + f(qty * (lv.e[1] - lv.stop)) + "원" : "–"}</b></div>
+  <div class="sec">— 눌림 매수 구간 <small>종가 추격 대신</small></div>
+  ${(() => { const cs = (c.s && c.s.d || []).map(b => b[4]).slice(-20); return pullZone(c.close, lv.stop, lv.tp1, c.atr, cs.length === 20 ? mean(cs) : null); })()}
   <div class="huse"><b>트리거</b>${esc(c.trig_t)} · 기준일 ${c.trig ? "발생" : "미발생"} (일봉 RSI ${r1(c.drsi)} / Signal(6) ${r1(c.dsig)})</div>
   <div class="huse"><b class="o">주의</b>수수료·슬리피지·호가 미반영 · 갭하락 시 손절가 체결 안 될 수 있음</div>
   ${c.fails.length ? `<div class="sec">— 승격 조건</div><ul class="why">${c.fails.map(x => `<li><span class="fail">${esc(x)}</span> → ${esc(promote(x))}</li>`).join("")}</ul>` : ""}
@@ -690,6 +692,27 @@ async function renderTop() {
 $("#toplist").addEventListener("click", e => { const r = e.target.closest("[data-tc]"); if (!r) return; const t = (D.top || []).find(z => z.c === r.dataset.tc); if (t) stockWin(t); });
 $("#chk").addEventListener("click", e => { const b = e.target.closest("[data-sw]"); if (b && CHKX) stockWin(CHKX); });
 let CHKX = null;
+
+/* 눌림 매수 구간 [제안]: 종가 추격 대신 기다릴 가격
+   1차(얕은 눌림) = 종가 아래의 20일선과 (종가 − 0.5 ATR) 중 높은 값 · 2차(깊은 눌림) = 지지선 + 0.25 ATR · 지지선 = 손절가 ÷ 0.995
+   손절은 그대로(지지 −0.5%, 일봉 종가 이탈) · 손익비 = (TP1 − 매수가) ÷ (매수가 − 손절) · 국내 호가 단위로 내림 */
+const tickDn = p => Math.floor(p / tickJ(p)) * tickJ(p);
+function atrOf(d, n = 14) { if (d.length < n + 1) return null; const tr = []; for (let i = d.length - n; i < d.length; i++) { const b = d[i], pc0 = d[i - 1][4]; tr.push(Math.max(b[2] - b[3], Math.abs(b[2] - pc0), Math.abs(b[3] - pc0))); } return mean(tr); }
+function pullZone(close, stop, tp1, atr, ma20) {
+  if (!stop || !atr || !close) return `<div class="miss"><b>미계산</b> 손절가(지지선)나 ATR이 없어 눌림 구간을 못 정함</div>`;
+  const S = stop / 0.995, c1 = [close - 0.5 * atr]; if (ma20 && ma20 < close) c1.push(ma20);
+  let e1 = tickDn(Math.max(...c1)), e2 = tickDn(S + 0.25 * atr);
+  const R = e => tp1 && e > stop ? (tp1 - e) / (e - stop) : null, row = (t, e, why) => `<tr><td>${t}</td><td class="n"><b>${f(e)}</b></td><td class="n d">${pc(pct(e, close))}</td><td class="n">${R(e) == null ? "–" : mn2(R(e)) + "R"}</td><td class="cc">${why}</td></tr>`;
+  if (e1 <= stop * 1.005) return `<div class="miss"><b>눌림 구간 없음</b> 지지선이 너무 가까움(손절 ${f(stop)}) → 눌림 매수보다 트리거 확인 후 종가 매수가 맞음 [추론]</div>`;
+  const two = e2 > stop * 1.005 && e2 < e1 * 0.995, avg = two ? (e1 + e2) / 2 : e1;
+  return `<table><tr><th>구간</th><th class="n">매수가</th><th class="n">종가 대비</th><th class="n">손익비</th><th>근거</th></tr>
+    ${row("1차 · 얕은 눌림", e1, ma20 && e1 === tickDn(ma20) ? "20일선" : "종가 − 0.5 ATR")}${two ? row("2차 · 깊은 눌림", e2, `지지선 ${f(tickDn(S))} + 0.25 ATR`) : ""}
+    <tr><td>손절</td><td class="n">${f(stop)}</td><td class="n d">${pc(pct(stop, close))}</td><td class="n">−1R</td><td class="cc">일봉 종가 이탈</td></tr></table>
+    <div class="kv"><span>ATR(14)</span><b>${f(atr)}</b><span>20일선</span><b>${ma20 ? f(Math.round(ma20)) : "–"}</b><span>${two ? "1·2차 절반씩 평균" : "평균 매수가"}</span><b>${f(Math.round(avg))}</b><span>평균 기준 손익비</span><b>${R(avg) == null ? "–" : mn2(R(avg)) + "R"}</b></div>
+    <ul class="why"><li>[제안] ${two ? "1차에서 절반, 2차에서 나머지 절반 분할 매수" : "1차 가격 근처에서 매수"} · 그 가격대에서 아래꼬리나 양봉으로 버티는지 보고 들어감</li>
+     <li>눌림 없이 TP1 쪽으로 오르면 추격하지 않음 · 대신 일봉 RSI가 Signal(6)을 상향 돌파하는 날 종가 매수(기존 스윙 신호)</li>
+     <li>2차 아래로 종가가 밀려 손절가까지 가면 전량 손절 · 손익비가 1R 미만인 구간은 사지 않는 게 좋음 [추론]</li></ul>`;
+}
 /* 종목 상세 창: 후보면 후보 상세, 아니면 차트·점수 구성·타점·진입 타이밍·수급 */
 async function stockWin(x) {
   const cd = D.cands.find(z => z.c === x.c); if (cd) { candDetail(cd); return; }
@@ -706,6 +729,7 @@ async function stockWin(x) {
       <tr><td>TP1</td><td class="n">${F(lv.tp1)}</td><td class="n u">${pc(lv.up1)}</td></tr></table>
       <div class="kv"><span>손익비(TP1)</span><b>${lv.r1 ?? "–"}R</b><span>손절폭/ATR</span><b>${lv.satr ?? "–"}배</b></div>
       <div class="cc" style="margin-top:4px">손절 = 미이탈 지지선 −0.5% · TP1 = 가장 가까운 저항선 · 일봉 종가 기준 · 손절폭/ATR 1배 미만이면 하루 흔들림에 걸릴 수 있음</div>` : `<div class="miss"><b>미계산</b> 가까운 지지·저항선이 없어 타점 없음</div>`}
+    <div class="sec">— 눌림 매수 구간 <small>종가 추격 대신</small></div><div id="swpull"><div class="cc" style="padding:8px 0">계산 중</div></div>
     <div class="sec">— 진입 타이밍</div>
     <div class="huse"><b>단계</b>${stepTxt}</div>
     <ul class="why"><li>걸린 이유: ${esc(x.why)}</li><li>주봉: ${esc(wk)}</li><li>일봉 트리거: ${trg}</li><li>${esc(finLine(x.fin))}</li>${x.ret5 > 20 ? `<li class="fail">5일 ${pc(x.ret5)} 과열 → 추격 금지 구간</li>` : ""}</ul>
@@ -714,8 +738,9 @@ async function stockWin(x) {
       fillFlow("swflow", x.c);
       const P = await pxOf(x.c, false), wrap = document.getElementById("swfig-wrap"); if (!wrap) return;
       if (!P) { wrap.innerHTML = `<div class="miss"><b>차트</b> 시세 없음</div>`; return; }
+      const cl20 = P.close.slice(-20), pz = document.getElementById("swpull"); if (pz) pz.innerHTML = pullZone(x.close, lv.stop, lv.tp1, atrOf(P.d), cl20.length === 20 ? mean(cl20) : null);
       const L = []; if (lv.stop) L.push({v: lv.stop, t: "손절", c: LC.stop}); if (lv.tp1) L.push({v: lv.tp1, t: "TP1", c: LC.tp});
-      wrap.innerHTML = chartBlock("swfig", {wprov: false}, leg([["손절", LC.stop], ["TP1", LC.tp]])); bindChart("swfig", seriesJ(P.raw), L);
+      wrap.innerHTML = chartBlock("swfig", {wprov: false}, leg([["손절", LC.stop], ["TP1", LC.tp]])); const S2 = seriesJ(P.raw); requestAnimationFrame(() => bindChart("swfig", S2, L));
     });
 }
 
@@ -1714,7 +1739,7 @@ function renderWalert() {
   $("#wdot").classList.toggle("hidden", !(today.length || sNow.length));
   $("#walert").innerHTML = ev.length || sNow.length ? `<div class="alert">${sNow.length ? `<div><b>진입 트리거 발생(S)</b> ${sNow.map(c => esc(stOf(c)[1])).join(" · ")}</div>` : ""}
     ${ev.sort((a, b) => b.d.localeCompare(a.d)).map(e => `<div>${md(e.d)} ${esc(e.n)} ${shL(e.a)} → <b class="${e.up ? "a" : "s"}">${shL(e.b)}</b>${e.d === last ? " · 오늘" : ""}</div>`).join("")}
-    <div class="cc" style="margin-top:4px">관심 종목의 최근 5거래일 등급 변화 · 평일 20시 이후 갱신 · 휴대폰 푸시 알림은 안 감(관심 종목이 이 기기에만 있어 서버가 모름)</div></div>`
+    <div class="cc" style="margin-top:4px">관심 종목의 최근 5거래일 등급 변화 · 평일 20:10 갱신 · 휴대폰 푸시 알림은 안 감(관심 종목이 이 기기에만 있어 서버가 모름)</div></div>`
     : `<div class="cc" style="margin-top:10px">등급 변화 추적: ${md(SH.d[0])}부터 기록${SH.d.length < 2 ? " · 이틀 이상 쌓이면 승격·강등 표시" : " · 최근 5거래일 변화 없음"}</div>`;
 }
 function renderWatch() {

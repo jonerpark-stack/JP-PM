@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261209-2315">
+<meta name="build" content="20261210-1945">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -307,7 +307,7 @@ details.fd>summary::-webkit-details-marker{display:none}
   <div class="huse"><b>원칙</b>계산식이 정해진 값만 숫자로 표시 · 표본이 모자라면 '표본 부족' · [사실] = 데이터로 계산한 값, [추론] = 해석</div>
   <div class="scroll"><table class="stack"><thead><tr><th>지표</th><th>계산</th></tr></thead><tbody>
     <tr><td>업종 노출도</td><td>업종별 평가액 ÷ 총자산(현금 포함) · 국내 = 네이버 업종, 미국 반도체주 20개(NVDA·AMD·AVGO·TSM 등) = 반도체, 그 밖 미국 = 업종 지도 분류 · 보유 수정에서 직접 바꿈</td></tr>
-    <tr><td>손절 시 예상 손실</td><td>Σ 수량 × (종가 − 손절가) × 환율 · 손절가 = 내 계획, 없으면 AI(1차 지지 −0.5%) · 종가가 이미 손절가 아래면 '이탈'</td></tr>
+    <tr><td>손절 시 손익</td><td>평단 대비 확정 손익 = Σ 수량 × (손절가 − 평단) · 지금보다 줄어드는 돈 = Σ 수량 × (종가 − 손절가) × 환율 · 손절가 = 내 계획, 없으면 AI(1차 지지 −0.5%) · 종가가 이미 손절가 아래면 '이탈'</td></tr>
     <tr><td>오늘 손익 기여</td><td>수량 × (종가 − 전일 종가) × 환율 · 미국은 현지 전일 대비, 환율 변동 제외</td></tr>
     <tr><td>베타 · 변동성</td><td>지금 수량을 그대로 들고 있었다고 가정한 원화 평가액의 최근 60거래일 일간 수익률 · 베타 = KOSPI 일간 수익률에 대한 최소제곱 기울기 · 변동성 = 표준편차 × √252</td></tr>
     <tr><td>하루 VaR 95%</td><td>최근 250거래일 일간 수익률의 하위 5% 분위수(선형 보간) × 오늘 평가액 · 과거 분포가 반복된다는 가정(역사적 시뮬레이션)</td></tr>
@@ -950,12 +950,17 @@ async function renderRisk() {
   const tile = (t, v, sub, warn) => `<div class="tile${warn ? " warn" : ""}"><span>${esc(t)}</span><b>${v}</b><i>${sub || "&nbsp;"}</i></div>`;
   const bars = [...secs, ["현금", cash]].map(([n, v]) => `<div class="hb"><span class="nm">${esc(n)}</span><span class="tr"><i style="left:0;width:${Math.max(.5, W(v))}%;background:${n === "현금" ? CASHC : "var(--amber)"}"></i></span><b>${W(v).toFixed(2)}%</b></div>`).join("");
   // 손절 시 예상 손실 (내 손절가 우선, 없으면 AI) · 일봉 종가가 이미 손절가 아래면 '이탈'
-  const SL = held.map(r => { const e = effPlan(r), s = e.sl, k = r.us ? (fx || 0) : 1; return s == null ? {r, s} : {r, s, src: e.src.sl, brk: r.close <= s, loss: r.close <= s ? 0 : r.q * (r.close - s) * k}; });
-  const L = SL.reduce((a, x) => a + (x.loss || 0), 0), F = (r, v) => r.us ? "$" + f(v, 2) : f(v);
-  const sltab = `<div class="scroll"><table><tr><th>종목</th><th class="n">손절가</th><th class="n">손실액</th><th class="n">총자산 대비</th></tr>
-    ${SL.map(x => `<tr><td>${esc(nmS(x.r))}</td>${x.s == null ? `<td colspan="3" class="cc">손절가 없음(지지선 미확보) · 상세에서 직접 입력</td>` : `<td class="n">${F(x.r, x.s)}${x.src === "AI" ? '<span class="ai">AI</span>' : ""}</td><td class="n d">${x.brk ? '<span class="fail">이미 이탈</span>' : "−" + f(x.loss)}</td><td class="n">${x.brk ? "—" : W(x.loss).toFixed(2) + "%"}</td>`}</tr>`).join("")}
-    <tr><td><b>합계</b></td><td></td><td class="n d"><b>−${f(L)}</b></td><td class="n"><b>${W(L).toFixed(2)}%</b></td></tr></table></div>
-    <div class="cc" style="margin-top:4px">손실액 = 수량 × (종가 − 손절가)${fx && held.some(r => r.us) ? ` × 환율 ${f(fx, 1)}` : ""} · 갭하락이면 더 커질 수 있음 · 수수료·세금 제외</div>`;
+  // 손절 시: ① 평단 대비 확정 손익(실제로 남는 돈) ② 지금 평가액에서 줄어드는 금액 · 미국은 원화 평단(avgk) 우선, 없으면 달러 평단 × 현재 환율
+  const SL = held.map(r => { const e = effPlan(r), s = e.sl, k = r.us ? (fx || 0) : 1; if (s == null) return {r, s};
+    const pv = X.pf[r.c] || {}, costK = r.us ? (pv.avgk ? r.q * pv.avgk : r.avg ? r.q * r.avg * k : null) : (r.avg ? r.q * r.avg : null);
+    return {r, s, src: e.src.sl, brk: r.close <= s, drop: r.close <= s ? 0 : r.q * (r.close - s) * k, pl: costK == null ? null : r.q * s * k - costK}; });
+  const L = SL.reduce((a, x) => a + (x.drop || 0), 0), PL = SL.reduce((a, x) => a + (x.pl || 0), 0), F = (r, v) => r.us ? "$" + f(v, 2) : f(v), sgW = v => (v > 0 ? "+" : v < 0 ? "−" : "") + f(Math.abs(v));
+  const sltab = `<div class="scroll"><table><tr><th>종목</th><th class="n">손절가</th><th class="n">평단 대비<br>확정 손익</th><th class="n">지금보다<br>줄어드는 돈</th></tr>
+    ${SL.map(x => `<tr><td>${esc(nmS(x.r))}</td>${x.s == null ? `<td colspan="3" class="cc">손절가 없음(지지선 미확보) · 상세에서 직접 입력</td>` : `<td class="n">${F(x.r, x.s)}${x.src === "AI" ? '<span class="ai">AI</span>' : ""}</td>
+      <td class="n ${cl(x.pl)}">${x.pl == null ? '<span class="s">평단 없음</span>' : `<b>${sgW(x.pl)}</b>${x.pl >= 0 ? '<div class="cc u">이익 잠금</div>' : ""}`}</td>
+      <td class="n">${x.brk ? '<span class="fail">이미 이탈</span>' : `<span class="d">−${f(x.drop)}</span><div class="cc">${W(x.drop).toFixed(2)}%</div>`}</td>`}</tr>`).join("")}
+    <tr><td><b>합계</b></td><td></td><td class="n ${cl(PL)}"><b>${sgW(PL)}</b></td><td class="n d"><b>−${f(L)}</b><div class="cc">${W(L).toFixed(2)}%</div></td></tr></table></div>
+    <div class="cc" style="margin-top:4px">평단 대비 확정 손익 = 수량 × (손절가 − 평단) · 손절가가 평단보다 높으면 손절해도 이익(이익 잠금) · 지금보다 줄어드는 돈 = 수량 × (종가 − 손절가), % = 총자산 대비${fx && held.some(r => r.us) ? ` · 미국은 원화 평단, 환율 ${f(fx, 1)}` : ""} · 갭하락이면 더 커질 수 있음 · 수수료·세금 제외</div>`;
   // 오늘 손익 기여 (전일 종가 대비)
   const DC = held.map(r => ({r, v: r.prev ? r.q * (r.close - r.prev) * (r.us ? (fx || 0) : 1) : null, ch: r.prev ? pct(r.close, r.prev) : null}));
   const dsum = DC.reduce((a, x) => a + (x.v || 0), 0), dmx = Math.max(1, ...DC.map(x => Math.abs(x.v || 0)));
@@ -964,7 +969,7 @@ async function renderRisk() {
      ${tile("최대 종목 비중", W(big.val).toFixed(2) + "%", esc(nmS(big)), W(big.val) >= 30)}${tile("해외주식 노출도", W(usv).toFixed(2) + "%", usv ? "환율 위험 포함" : "")}</div>
     <div class="cc" style="margin-top:4px">빨간 숫자 = 한 업종 50% 이상 또는 한 종목 30% 이상 <span class="prop">제안 기준</span></div>
     <div class="sub">업종별 위험 노출 <small>미국 반도체주는 반도체로 묶음</small></div>${bars}
-    <div class="sub">손절 시 예상 손실 <small>내 손절가 우선</small></div>${sltab}
+    <div class="sub">손절 시 손익 <small>내 손절가 우선</small></div>${sltab}
     <div class="sub">오늘 평가손익 기여 <small class="${cl(dsum)}">합계 ${dsum > 0 ? "+" : dsum < 0 ? "−" : ""}${f(Math.abs(dsum))}원</small></div>${dcb}
     <div class="sub">변동성 · 베타 · 상관 <small id="rkqm"></small></div><div id="rkq"><div class="cc" style="padding:6px 0">과거 시세로 계산 중</div></div>`;
   $("#rkmeta").textContent = `${md(D.meta.asof)} 종가`;

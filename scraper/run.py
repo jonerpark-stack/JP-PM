@@ -460,6 +460,19 @@ sh["c"] = {c: v for c, v in sh["c"].items() if v.strip("-")}
 sh["at"] = NOW.isoformat(timespec="minutes")
 json.dump(sh, open(SH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(f"[STAGE] 단계 이력 {len(sh['d'])}일 · {len(sh['c'])}종목")
+# 등급 사유 기록(승격·강등 이유 설명용): 오늘 B 이상이거나 어제 B 이상이던 종목만 · [단계, 사유, 일봉RSI, Signal, 완료 주봉RSI, TP1 손익비, A형, C형, 종가]
+GW = os.path.join(DOCS, "grade_why.json")
+try: gw = json.load(open(GW, encoding="utf-8"))
+except Exception: gw = {}
+ki = sh["d"].index(ASOF)
+for r in ALL:
+    v = sh["c"].get(r["c"], ""); prev = v[ki - 1] if ki > 0 and len(v) > ki - 1 else "-"
+    if r["st"] >= 3 or (prev.isdigit() and int(prev) >= 3):
+        rd = lambda x: None if x is None else round(x, 1)
+        gw.setdefault(r["c"], {})[ASOF] = [r["st"], r["why"], rd(r["drsi"]), rd(r["dsig"]), rd(r["wrsi_c"]), (r["lv"] or {}).get("r1"), int(r["A"]), int(r["C"]), r["close"]]
+keep = set(sh["d"]); gw = {c: {d: x for d, x in m.items() if d in keep} for c, m in gw.items()}; gw = {c: m for c, m in gw.items() if m}
+json.dump(gw, open(GW, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(f"[WHY] 등급 사유 {len(gw)}종목")
 
 # ---------------- 신호 기록·성과 ----------------
 LOG = os.path.join(DOCS, "log.json")

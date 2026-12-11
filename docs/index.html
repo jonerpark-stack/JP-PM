@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261210-1945">
+<meta name="build" content="20261211-1010">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -223,6 +223,7 @@ details.more>summary{list-style:none;cursor:pointer;font:700 12.5px var(--mono);
 .strip{display:inline-flex;gap:1px;vertical-align:middle;margin-left:6px}.strip i{width:5px;height:10px;border-radius:1px}
 .alert{margin-top:12px;padding:10px 12px;border:1px solid #5a4a2c;border-radius:6px;background:#1a2238;font-size:13px}
 .alert b{color:var(--amber)}
+.gst{margin:6px 0 2px;font-size:12.5px;line-height:1.5}.gst .cc{margin-top:2px}
 .plist{margin-top:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 12px}
 .pl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid #1b2740;font-size:13px}.pl:last-child{border:0}
 .pl>span{flex:none}.pl b{font:800 15px var(--mono);text-align:right}.pl b small{display:block;font:11px/1.4 var(--mono);color:var(--sub);font-weight:400;white-space:normal}
@@ -571,6 +572,38 @@ function patLine(c) {
 }
 const promote = fl => /손절폭/.test(fl) ? "지지선이 진입가 12% 안으로 올라오면 재계산" : /TP1 상승여력/.test(fl) ? "가장 가까운 저항까지 +10% 이상 되는 눌림 가격에서 재계산" : /손익비/.test(fl) ? "진입가가 낮아지거나 지지가 올라와 2R 충족 시" : /TP2/.test(fl) ? "TP2 근거 고점(+20% 이상) 확인 시" : "근거 확보 시";
 const eTxt = lv => lv.e ? (lv.e[0] === lv.e[1] ? f(lv.e[1]) : `${f(lv.e[0])}~${f(lv.e[1])}`) : "–";
+
+/* 등급 이력: 며칠째인지 · 승격/강등 이유 (stage_hist.json 단계 + grade_why.json 그날 사유) */
+let GW = null, gwP = null;
+const loadGW = () => gwP || (gwP = Promise.all([fetch("grade_why.json", {cache: "no-store"}).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+  SH ? Promise.resolve(SH) : fetch("stage_hist.json", {cache: "no-store"}).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([g, h]) => { GW = g || {}; if (h && !SH) SH = h; return GW; }));
+const GNM = {"3": "B", "4": "A", "5": "S"}, gNm = x => GNM[x] ? GNM[x] + "등급" : ({"0": "실적 미통과", "1": "실적 통과", "2": "거래대금 통과", "-": "판정 없음"})[x];
+function gWhy(c, i, a, z) {
+  const G = (GW && GW[c]) || {}, t = G[SH.d[i]], p = G[SH.d[i - 1]], A = +a, Z = +z, det = [];
+  if (Z > A) {
+    if (A < 3 && Z >= 3) det.push(t ? (t[6] ? `A형 충족(완료 주봉 RSI ${t[4]}, 50 상향 돌파 3주 이내)` : t[7] ? "C형 충족(60일 박스 돌파 + 거래대금 증가)" : "A·C형 충족") : "A·C형 충족");
+    if (A <= 3 && Z >= 4) det.push(p && String(p[1]).startsWith("B:") ? `해소: ${String(p[1]).slice(3)}` : t && t[5] != null ? `타점 충족(TP1 손익비 ${t[5]}R)` : "타점 충족");
+    if (Z === 5) det.push(t ? `일봉 RSI ${t[2]}가 Signal(6) ${t[3]} 상향 돌파` : "일봉 트리거 발생");
+    return STG.slice(A, Z).join("·") + " 통과" + (det.length ? " — " + det.join(" · ") : "");
+  }
+  let d = t ? String(t[1]) : null;
+  if (A === 5 && Z === 4) d = "S는 트리거가 난 날만 · 오늘은 새 상향 돌파 없음" + (t ? `(RSI ${t[2]} / Signal ${t[3]})` : "");
+  else if (d && d.startsWith("B: ")) d = "미달 " + d.slice(3);
+  return STG.slice(Z, A).join("·") + " 조건 이탈" + (d ? " — " + d : t ? "" : " (사유 기록 전)");
+}
+function gStory(c) {
+  const v = SH && SH.c[c]; if (!v) return null; const n = v.length, cur = v[n - 1];
+  let k = n - 1; while (k > 0 && v[k - 1] === cur) k--;
+  let b = n - 1; if (+cur >= 3) while (b > 0 && /[345]/.test(v[b - 1])) b--;
+  const ev = []; for (let i = 1; i < n; i++) { const a = v[i - 1], z = v[i]; if (a === "-" || z === "-" || a === z || !(+a >= 3 || +z >= 3)) continue; ev.push({d: SH.d[i], a, z, up: +z > +a, why: gWhy(c, i, a, z)}); }
+  return {cur, n: n - k, since: SH.d[k], k0: k === 0, nb: +cur >= 3 ? n - b : 0, b0: b === 0, ev};
+}
+function gLine(c, full) {
+  if (!SH) return ""; const s = gStory(c); if (!s) return "";
+  const head = +s.cur >= 3 ? `<b class="a">${GNM[s.cur]}등급 ${s.n}일째</b> <span class="cc">${s.k0 ? `${md(SH.d[0])} 기록 시작일부터` : md(s.since) + "부터"}${s.nb > s.n ? ` · B 이상 ${s.nb}일째` : ""}</span>` : `<span class="cc">${gNm(s.cur)} ${s.n}일째</span>`;
+  const ev = (full ? s.ev : s.ev.slice(-1)).slice().reverse();
+  return `<div class="gst">${head}${ev.map(e => `<div class="cc">${md(e.d)} ${gNm(e.a)} → <b class="${e.up ? "a" : "o"}">${gNm(e.z)}</b> · ${esc(e.why)}</div>`).join("")}${full && !ev.length ? `<div class="cc">${md(SH.d[0])} 이후 B 이상 승격·강등 없음</div>` : ""}</div>`;
+}
 function cardHTML(c, i) {
   const lv = c.lv, warn = [];
   if (lv.satr != null && lv.satr < 1) warn.push(`손절폭 ATR ${lv.satr}배`);
@@ -579,6 +612,7 @@ function cardHTML(c, i) {
   return `<div class="card" tabindex="0" data-i="${i}">
    <div class="ch"><span class="gb ${c.g}">${c.g}</span><div><div class="cn">${esc(c.n)}${c.sc && c.sc.t != null ? `<span class="scb">${Math.round(c.sc.t)}점</span>` : ""}</div><div class="cc">${c.c} · ${esc(c.sec)} · ${esc(c.kind)}형</div></div>
    <div class="cp">${f(c.close)}<small class="${cl(c.chg)}">${pc(c.chg, 2)}</small></div></div>
+   ${gLine(c.c)}
    <div class="lvl"><div>진입${lv.e && lv.e[0] !== lv.e[1] ? "(구간)" : ""}<b>${eTxt(lv)}</b></div><div>손절<b>${f(lv.stop)}</b></div><div>TP1 ${lv.up1 != null ? pc(lv.up1) : ""}<b>${f(lv.tp1)}</b></div><div>TP2 ${lv.up2 != null ? pc(lv.up2) : ""}<b>${f(lv.tp2)}</b></div></div>
    <div class="kv"><span>R(TP1)</span><b class="${(lv.r1 || 0) >= 2 ? "a" : ""}">${lv.r1 ?? "–"}R</b><span>ATR 손절 시</span><b>${lv.r_atr ?? "–"}R</b>
      <span>주봉 RSI</span><b>${r1(c.wrsi_c)} / ${r1(c.wrsi)}</b><span>거래대금 배율</span><b>${c.tvx ?? "–"}배</b>
@@ -607,6 +641,7 @@ function candDetail(c) {
    <tr><td>TP2</td><td class="n">${f(lv.tp2)}</td><td class="n u">${pc(lv.up2)}</td><td>${esc(lv.tp2_b || "근거 고점 없음")}</td></tr></table>
   <div class="kv"><span>R(TP1)</span><b>${lv.r1 ?? "–"}R</b><span>R(TP2)</span><b>${lv.r2 ?? "–"}R</b><span>ATR(14)</span><b>${f(c.atr)}</b><span>손절폭/ATR</span><b>${lv.satr ?? "–"}배</b>
    <span>원화 예수금 기준</span><b>${qty == null ? "예수금 미입력" : f(qty) + "주"}</b><span>손절 시 손실</span><b class="d">${qty ? "−" + f(qty * (lv.e[1] - lv.stop)) + "원" : "–"}</b></div>
+  <div class="sec">— 등급 이력 <small>며칠째 · 승격·강등 이유</small></div>${gLine(c.c, true) || '<div class="cc">기록 없음</div>'}
   <div class="sec">— 눌림 매수 구간 <small>종가 추격 대신</small></div>
   ${(() => { const cs = (c.s && c.s.d || []).map(b => b[4]).slice(-20); return pullZone(c.close, lv.stop, lv.tp1, c.atr, cs.length === 20 ? mean(cs) : null); })()}
   <div class="huse"><b>트리거</b>${esc(c.trig_t)} · 기준일 ${c.trig ? "발생" : "미발생"} (일봉 RSI ${r1(c.drsi)} / Signal(6) ${r1(c.dsig)})</div>
@@ -740,6 +775,7 @@ async function stockWin(x) {
       <div class="kv"><span>손익비(TP1)</span><b>${lv.r1 ?? "–"}R</b><span>손절폭/ATR</span><b>${lv.satr ?? "–"}배</b></div>
       <div class="cc" style="margin-top:4px">손절 = 미이탈 지지선 −0.5% · TP1 = 가장 가까운 저항선 · 일봉 종가 기준 · 손절폭/ATR 1배 미만이면 하루 흔들림에 걸릴 수 있음</div>` : `<div class="miss"><b>미계산</b> 가까운 지지·저항선이 없어 타점 없음</div>`}
     <div class="sec">— 눌림 매수 구간 <small>종가 추격 대신</small></div><div id="swpull"><div class="cc" style="padding:8px 0">계산 중</div></div>
+    <div class="sec">— 등급 이력</div>${gLine(x.c, true) || '<div class="cc">B 이상 기록 없음</div>'}
     <div class="sec">— 진입 타이밍</div>
     <div class="huse"><b>단계</b>${stepTxt}</div>
     <ul class="why"><li>걸린 이유: ${esc(x.why)}</li><li>주봉: ${esc(wk)}</li><li>일봉 트리거: ${trg}</li><li>${esc(finLine(x.fin))}</li>${x.ret5 > 20 ? `<li class="fail">5일 ${pc(x.ret5)} 과열 → 추격 금지 구간</li>` : ""}</ul>
@@ -1716,7 +1752,7 @@ function wDetail(c, y) {
   const lsc = sca ? `<div class="huse"><b>장기 스크리너</b>주봉 RSI ${r1(sca.rsi)} · 시그널(9) ${r1(sca.sig)}${sca.cross ? ` · 시그널 상향 돌파(${sca.cross === 1 ? "이번 주" : "지난주"})` : sca.near ? " · 돌파 임박" : sca.rsi > sca.sig ? " · 시그널 위" : " · 시그널 아래"} · ${sca.fund ? esc(sca.fund_t) : "실적 관문 미통과"}${sca.div ? " · 주봉 상승 다이버전스" : ""}${[...(sca.cd || []).map(n => "주봉 " + n), ...(sca.dd || []).map(n => "일봉 " + n)].length ? " · ⚠ " + esc([...(sca.cd || []).map(n => "주봉 " + n), ...(sca.dd || []).map(n => "일봉 " + n)].join("·")) : ""}</div>` : "";
   return `<div class="wbody">${m && m.p && y[6] ? `<div class="cc" style="margin-top:2px">${m.d} 추가 · ${f(m.p)}원 → 현재 ${f(y[6])}원</div>` : ""}
     ${stage}${lsc}
-    ${SH && SH.c[c] ? `<div class="huse"><b>등급 이력</b>${(() => { const e = shEvents(c); return e.length ? e.map(x => `${md(x.d)} ${shL(x.a)}→${shL(x.b)}`).join(" · ") : `${md(SH.d[0])} 이후 B 이상 변화 없음`; })()}</div>` : ""}
+    ${SH && SH.c[c] ? `<div class="huse" style="display:block"><b>등급 이력</b>${gLine(c, true)}</div>` : ""}
     ${chartBlock("wfig-" + c, {wprov: false}, "")}
     <div class="sec">— 수급</div><div id="wflow-${c}"><div class="cc" style="padding:8px 0">수급 불러오는 중</div></div>
     <div class="sec">— 공시 ${ds.length}</div>${ds.slice(0, 6).map(x => `<a class="lnk" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(x.rno)}" target="_blank" rel="noopener">${md(x.dt)} ${esc(x.nm)}</a>`).join("") || `<div class="cc">최근 공시 없음${DART ? "" : " · 불러오는 중"}</div>`}
@@ -1841,7 +1877,7 @@ async function initWatch() {
 fetch("data.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
   D = j; const g = (D.meta.generated || "").slice(5, 16).replace("T", " ").replace("-", "/");
   $("#hmeta").innerHTML = `기준 ${md(D.meta.asof)}<br>갱신 ${esc(g)}`;
-  renderScr(); renderTop(); renderPf(); renderLog(); initWatch(); renderTrd();
+  renderScr(); renderTop(); renderPf(); renderLog(); initWatch(); renderTrd(); loadGW().then(() => renderScr());
 }).catch(e => { $("#clist").innerHTML = `<div class="empty">데이터를 불러오지 못함 (${esc(e.message)})</div>`; $("#hmeta").textContent = "오류"; });
 }
 </script>

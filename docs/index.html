@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261214-1005">
+<meta name="build" content="20261214-1005b">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -1349,7 +1349,7 @@ function trCalc(t, P) {
   let hi = null, lo = null;
   if (P && ed && xd) for (const b of P.d) { if (b[0] < ed) continue; if (b[0] > xd) break; hi = hi == null ? b[2] : Math.max(hi, b[2]); lo = lo == null ? b[3] : Math.min(lo, b[3]); }
   const now = P && P.close.length ? P.close[P.close.length - 1] : null, ocost = oq * ep + (q ? bc * oq / q : 0);
-  const upnl = oq && now != null ? now * oq - ocost : null, end = closed ? xd : (last || D.meta.asof);
+  const upnl = oq && now != null ? now * oq - ocost : null, end = closed ? xd : iso2k(todayIso());   // 진행 중은 실제 오늘 날짜까지(데이터 날짜가 아니라)
   return {us, q, ep, fxE, bc, legs, xq, oq, closed, pnl, ret, avgx, risk, R, pnlK, pnlS, hi, lo, now, upnl, uret: upnl != null && ocost ? upnl / ocost * 100 : null,
     uR: now != null && risk ? (now - ep) / risk : null, why: legs.length ? legs[legs.length - 1].why : null,
     mfe: hi != null && ep ? (hi / ep - 1) * 100 : null, mae: lo != null && ep ? (lo / ep - 1) * 100 : null, mfeR: hi != null && risk ? (hi - ep) / risk : null, maeR: lo != null && risk ? (lo - ep) / risk : null,

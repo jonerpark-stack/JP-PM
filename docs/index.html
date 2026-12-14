@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261211-1605">
+<meta name="build" content="20261214-1005">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -1312,7 +1312,24 @@ function flowHTML(c) {
 async function fillFlow(id, c) { await loadFlow(); const el = document.getElementById(id); if (el) el.innerHTML = flowHTML(c); }
 /* ---------- 매매 기록 · Trading Performance (jps_trades, 이 기기에만 저장) ---------- */
 const trGet = () => store.get("jps_trades", []);
-const trSet = v => store.set("jps_trades", v);
+/* 같은 날 같은 종목을 여러 번 산 기록은 한 매매로 합침: 수량 합, 매수가 = 수량 가중평균, 매수 비용 합, 매도 내역은 이어 붙임, 전략·손절가 등은 먼저 기록한 것 */
+function trMerge(v) {
+  const out = [], key = {};
+  for (const t of v || []) {
+    const k = [t.m, t.c, t.ed].join("|"), a = key[k];
+    if (!a || !t.c || !t.ed) { const n = {...t, ex: [...(t.ex || [])]}; out.push(n); if (t.c && t.ed) key[k] = n; continue; }
+    const q1 = +a.q || 0, q2 = +t.q || 0, q = q1 + q2; if (!q) continue;
+    a.ep = Math.round(((+a.ep || 0) * q1 + (+t.ep || 0) * q2) / q * 100) / 100;
+    if (a.m === "US") { const f1 = num(a.fx), f2 = num(t.fx); a.fx = f1 && f2 ? Math.round((f1 * q1 + f2 * q2) / q * 100) / 100 : f1 || f2 || null; }
+    a.fee = num(a.fee) == null && num(t.fee) == null ? null : (num(a.fee) || 0) + (num(t.fee) || 0);
+    a.q = q; a.ex = [...a.ex, ...(t.ex || [])]; a.why = [...new Set([...(a.why || []), ...(t.why || [])])];
+    for (const f2 of ["sl", "tp"]) if (num(a[f2]) == null && num(t[f2]) != null) a[f2] = t[f2];
+    if (t.memo && t.memo !== a.memo) a.memo = [a.memo, t.memo].filter(Boolean).join(" / ");
+    if (!(t.imp && t.ed === t.impd)) { delete a.imp; delete a.impd; }
+  }
+  return out;
+}
+const trSet = v => store.set("jps_trades", trMerge(v));
 const costGet = () => Object.assign({buy_kr: 0, sell_kr: 0, tax_kr: 0.20, buy_us: 0, sell_us: 0}, store.get("jps_cost", {}));
 const ST_NM = {s: "스윙", l: "장기"}, TY_NM = {A: "A형", C: "C형", E: "기타"}, WHY_NM = {fun: "펀더멘털", rsi: "RSI", flow: "수급", theme: "테마", etc: "기타"}, XW_NM = {tp: "익절", sl: "손절", th: "투자 논리 훼손", etc: "기타"};
 const num = v => v === "" || v == null || isNaN(+v) ? null : +v;
@@ -1350,6 +1367,7 @@ function trStats(L) {
 let TF = "all", trSeq = 0, TRC = [];
 const pfTxt = v => v == null ? "–" : v === Infinity ? "∞" : v.toFixed(2);
 async function renderTrd() {
+  { const raw = trGet(), m = trMerge(raw); if (m.length !== raw.length) store.set("jps_trades", m); }   // 예전에 따로 들어간 같은 날 매수도 합침
   const seq = ++trSeq, T = trGet();
   $("#trbtns").innerHTML = `<button class="btn p" data-tb="new">+ 매매 기록</button><button class="btn" data-tb="imp">보유종목 가져오기</button><button class="btn" data-tb="cost">비용 설정</button><button class="btn" data-tb="bak">백업·복원</button>`;
   if (!T.length) { $("#trbox").innerHTML = `<div class="empty">아직 매매 기록 없음<br>'+ 매매 기록'으로 넣거나 '보유종목 가져오기'로 지금 보유분을 진행 중 매매로 시작</div>`; $("#bmbox").innerHTML = `<div class="empty">매매 기록이 생기면 계산</div>`; return; }
@@ -1385,7 +1403,7 @@ async function renderTrd() {
     <div class="cc">최고가·최저가는 일봉 고가·저가라 매수 전·매도 후 같은 날 움직임도 섞임 → 실제보다 조금 크게 나올 수 있음</div>`;
   const F$ = (o, v) => v == null ? "–" : o.t.m === "US" ? "$" + f(v, 2) : f(v);
   const tags = o => `${ST_NM[o.t.st] || ""} · ${TY_NM[o.t.ty] || ""}${(o.t.why || []).length ? " · " + o.t.why.map(w => WHY_NM[w]).join("·") : ""}`;
-  const openL = open.map(o => `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(k2iso(iso2k(o.t.ed)).slice(5))} · ${o.x.days ?? "–"}일째</span><span class="r ${cl(o.x.uret)}">${pc(o.x.uret, 2)}</span></div>
+  const openL = open.map(o => `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(k2iso(iso2k(o.t.ed)).slice(5))} · ${o.x.days == null ? "–" : o.x.days <= 0 ? "오늘 매수" : o.x.days + "일째"}</span><span class="r ${cl(o.x.uret)}">${pc(o.x.uret, 2)}</span></div>
     <div class="cc">${tags(o)} · 매수 ${F$(o, o.x.ep)} × ${f(o.x.oq)}${o.x.xq ? `(부분 매도 ${f(o.x.xq)})` : ""} · 현재 ${F$(o, o.x.now)}${o.x.uR != null ? ` · 지금 ${sg(o.x.uR)}R` : ""}${o.t.imp && o.t.ed === o.t.impd ? ' · <span class="o">가져온 기록: 매수일 확인 필요</span>' : ""}</div></div>`).join("");
   const closedL = [...closed].sort((a, b) => (b.x.legs.at(-1).d || "").localeCompare(a.x.legs.at(-1).d || "")).map(o => `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
     <div class="cc">${tags(o)} · ${XW_NM[o.x.why] || ""}${o.t.plan === "y" ? " · 계획 지킴" : o.t.plan === "n" ? ' · <span class="o">계획 못 지킴</span>' : ""} · 실현 ${o.x.R != null ? sg(o.x.R) + "R" : "R –"} · MFE ${pc(o.x.mfe, 1)}${o.x.mfeR != null ? `(${sg(o.x.mfeR, 1)}R)` : ""} · MAE ${pc(o.x.mae, 1)}${o.x.maeR != null ? `(${sg(o.x.maeR, 1)}R)` : ""}</div></div>`).join("");

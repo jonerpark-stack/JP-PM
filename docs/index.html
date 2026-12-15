@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261214-1005b">
+<meta name="build" content="20261215-2310">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -696,6 +696,7 @@ function renderScr() {
     ["② 거래대금", `20일 평균(종가×거래량 근사) ${P.min_tv20_eok}억 원 이상`, "제안"],
     ["② 과열", `최근 5거래일 +${P.hot_ret5}% 초과 제외`, "제안"],
     ["③ A형", `완료 주봉 RSI가 최근 ${P.a_lookback_w}주 안에 50 상향 돌파 후 50 위 유지 · 직전 13주 RSI 저점 ≤ ${P.a_low_rsi} · 현재 ≤ ${P.a_max_rsi}`, "50선은 명세 잠정 · 나머지 제안"],
+    ["③ 잠정 A형", "이번 주가 안 끝난 주봉으로만 50을 넘은 경우 → B까지만(A·S 안 줌) · 금요일 마감으로 확정되면 A·S 가능 · 근거: 국내 1년 잠정 돌파 2,968건 중 주 마감 때 50 위 유지 59.4%(월요일 돌파 55.3%)", "12/15 수정"],
     ["③ C형", `최근 5일 안 직전 ${P.c_box_days}거래일 고점 돌파 · 돌파일 거래대금 ${P.c_vol_x}배 이상 · 상단 대비 +${P.c_ext}% 이내`, "제안"],
     ["④ 손절", `최근 20거래일 스윙 저점(±3일, 이후 깨지지 않은 것) −${P.stop_buf}% · 손절폭 ${P.max_stop_pct}% 이내`, "제안"],
     ["④ 목표", "아직 넘지 못한 스윙 고점(일봉 ±5일·주봉 ±2주) 중 가장 가까운 것 = TP1, 그 위 3% 이상 = TP2 · 역산 금지", "명세 원칙 + 정의는 제안"],

@@ -198,6 +198,8 @@ def grade_one(x, kind):
             if lv["r1"] < RULE["r_min"]: fails.append(f"TP1 손익비 {lv['r1']}R < 2R")
             if lv.get("tp2") is None: fails.append("TP2 근거 고점 없음")
             elif lv["up2"] < RULE["tp2"]: fails.append(f"TP2 상승여력 {lv['up2']}% < 20%")
+    # 주봉이 아직 안 끝난 상태의 RSI 50 '잠정' 돌파만으로는 A·S를 주지 않음(B까지) · 국내 1년 검증: 잠정 돌파 2,968건 중 주 마감 때 50 위 유지 59.4%(월요일 55.3%)
+    if kind == "A" and x["A"].get("prov"): fails.append("주봉 RSI 50 돌파가 잠정(이번 주 마감 전) · 금요일 마감 확인 전까지 B")
     if kind == "A": trig = x["dcross"] and x["bull"]; trig_t = "일봉 RSI(14)가 Signal(6) 상향 돌파 + 양봉 마감"
     elif x["C"]["brk"] == ASOF and x["C"]["ext"] <= 5: trig = True; trig_t = "박스 상단 돌파 당일 종가(거래대금 동반)"
     else:

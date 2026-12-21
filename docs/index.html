@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261221-1945">
+<meta name="build" content="20261221-1955">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -1238,7 +1238,7 @@ function editPf() {
       const ad = e.target.closest("[data-add]"); if (ad) { readForm(); F.list.push(F.mk === "us" ? {c: ad.dataset.add, us: true} : {c: ad.dataset.add}); draw(); return; }
       if (e.target.closest("#pfcancel")) { closeWin(); return; }
       if (e.target.closest("#pfsave")) { readForm(); const out = {list: F.list}; for (const it of F.list) if (F.v[it.c]) out[it.c] = F.v[it.c]; ["cash_krw", "cash_usdk", "cash_etc"].forEach(k => { if (F.v[k] != null) out[k] = F.v[k]; });
-        const dif = pfDiff(pf, out).map(x => ({...x, acct: (out[x.it.c] || pf[x.it.c] || {}).acct || acctDef(x.it.us ? "US" : "KR", "s")})), cashEd = ["cash_krw", "cash_usdk", "cash_etc"].some(k => (+pf[k] || 0) !== (+out[k] || 0)); store.set("jps_pf", out); closeWin(); renderPf(); if (dif.length) pfToTrades(dif, cashEd); }
+        trAcctSync(out); const dif = pfDiff(pf, out).map(x => ({...x, acct: (out[x.it.c] || pf[x.it.c] || {}).acct || acctDef(x.it.us ? "US" : "KR", "s")})), cashEd = ["cash_krw", "cash_usdk", "cash_etc"].some(k => (+pf[k] || 0) !== (+out[k] || 0)); store.set("jps_pf", out); closeWin(); renderPf(); if (dif.length) pfToTrades(dif, cashEd); }
     };
   });
 }
@@ -1316,6 +1316,13 @@ function flowHTML(c) {
 async function fillFlow(id, c) { await loadFlow(); const el = document.getElementById(id); if (el) el.innerHTML = flowHTML(c); }
 /* ---------- 매매 기록 · Trading Performance (jps_trades, 이 기기에만 저장) ---------- */
 const trGet = () => store.get("jps_trades", []);
+/* 보유 종목의 계좌 = 그 종목 진행 중 매매의 계좌 (보유 수정에서 바꾸면 같이 바뀜) · 다 판 기록은 그대로 */
+function trAcctSync(pf) {
+  const T = store.get("jps_trades", []); let ch = 0;
+  for (const t of T) { const v = pf[t.c]; if (!v || !v.acct || t.acct === v.acct) continue;
+    const xq = (t.ex || []).reduce((a, x) => a + (+x.q || 0), 0); if (xq >= +t.q) continue; t.acct = v.acct; ch++; }
+  if (ch) store.set("jps_trades", T);
+}
 /* 같은 날 같은 종목을 여러 번 산 기록은 한 매매로 합침: 수량 합, 매수가 = 수량 가중평균, 매수 비용 합, 매도 내역은 이어 붙임, 전략·손절가 등은 먼저 기록한 것 */
 function trMerge(v) {
   const out = [], key = {};
@@ -1382,7 +1389,8 @@ async function renderTrd() {
   if (!store.get("jps_mig_ss", 0)) {   // 12/21 계좌 기능 전 기록은 모두 삼성증권(박실장님 확인) · 샘씨엔에스 보유도 삼성
     store.set("jps_trades", trGet().map(t => ({...t, acct: "ss"}))); const pf = pfGet(); if (pf["252990"]) { pf["252990"].acct = "ss"; store.set("jps_pf", pf); }
     store.set("jps_mig_ss", 1);
-  }   // 예전에 따로 들어간 같은 날 매수도 합침
+  }
+  if (!store.get("jps_mig_ss2", 0)) { trAcctSync(pfGet()); store.set("jps_mig_ss2", 1); }   // 12/21 정리 때 진행 중 매매까지 삼성으로 바뀐 것 되돌림(보유 계좌 기준)   // 예전에 따로 들어간 같은 날 매수도 합침
   const seq = ++trSeq, T = trGet();
   $("#trbtns").innerHTML = `<button class="btn p" data-tb="new">+ 매매 기록</button><button class="btn" data-tb="imp">보유종목 가져오기</button><button class="btn" data-tb="cost">비용 설정</button><button class="btn" data-tb="bak">백업·복원</button>`;
   if (!T.length) { $("#trbox").innerHTML = `<div class="empty">아직 매매 기록 없음<br>'+ 매매 기록'으로 넣거나 '보유종목 가져오기'로 지금 보유분을 진행 중 매매로 시작</div>`; $("#bmbox").innerHTML = `<div class="empty">매매 기록이 생기면 계산</div>`; return; }

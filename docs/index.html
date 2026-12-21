@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261221-1955">
+<meta name="build" content="20261221-2345">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -621,7 +621,7 @@ function cardHTML(c, i) {
    ${warn.length ? `<div style="margin-top:6px">${warn.map(w => `<span class="tag w">${esc(w)}</span>`).join("")}</div>` : ""}</div>`;
 }
 function candDetail(c) {
-  const lv = c.lv, lvls = [], fi = c.fin, pf = store.get("jps_pf", {}), cash = +(pf.cash_krw || 0);
+  const lv = c.lv, lvls = [], fi = c.fin, pf = store.get("jps_pf", {}), cash = (+pf.cash_krw || 0) + (+pf.cash_nh || 0);
   if (lv.e) lvls.push({v: lv.e[1], t: "진입", c: LC.e, dash: "1 0"});
   if (lv.stop) lvls.push({v: lv.stop, t: "손절", c: LC.stop});
   if (lv.tp1) lvls.push({v: lv.tp1, t: "TP1", c: LC.tp});
@@ -900,9 +900,9 @@ async function renderPf() {
   const seq = ++invSeq, pf = pfGet(), fx = D.meta.fx ? D.meta.fx.price : null;
   if (!pf.list.length) {
     PFX = {rows: [], held: [], cash: 0, tot: 0, fx, pf};
-    $("#pfbox").innerHTML = `<div class="big"><span>보유 종목 없음</span><b class="s">—</b></div><div style="margin-top:10px"><button class="btn p" id="pfedit">보유 입력</button></div>`;
+    $("#pfbox").innerHTML = `<div class="big"><span>보유 종목 없음</span><b class="s">—</b></div><div style="margin-top:10px;display:flex;gap:8px"><button class="btn p" id="pfedit">보유 입력</button>${nhBtnHTML()}</div>`;
     ["#stab", "#hchips", "#hbox"].forEach(s => $(s).innerHTML = ""); $("#riskbox").innerHTML = `<div class="empty">보유 종목을 넣으면 계산</div>`; renderSize();
-    $("#pfedit").addEventListener("click", editPf); return;
+    $("#pfedit").addEventListener("click", editPf); $("#nhbtn").addEventListener("click", nhWin); return;
   }
   $("#pfbox").innerHTML = `<div class="empty">보유종목 계산 중</div>`;
   await loadUSIdx();
@@ -916,18 +916,18 @@ async function renderPf() {
     return {i, c: it.c, us: !!it.us, n: h.n || it.c, sec: h.err ? "" : secOf(it, h, pf), q, avg: +p.avg || null, close, prev: h.prev ?? null, val, cost, pnl,
       ret: pnl != null && cost ? pnl / cost * 100 : null, approx: it.us && !p.avgk && p.avg, h, col: i < SER.length ? SER[i] : ETCC};
   });
-  const cash = (+pf.cash_krw || 0) + (+pf.cash_usdk || 0) + (+pf.cash_etc || 0), held = rows.filter(r => r.q && r.val != null);
+  const cash = (+pf.cash_krw || 0) + (+pf.cash_nh || 0) + (+pf.cash_usdk || 0) + (+pf.cash_etc || 0), held = rows.filter(r => r.q && r.val != null);
   const tot = held.reduce((a, r) => a + r.val, 0) + cash, cost = held.reduce((a, r) => a + (r.cost || 0), 0), pnl = held.reduce((a, r) => a + (r.pnl || 0), 0);
   PFX = {rows, held, cash, tot, fx, pf};
   const F = (r, v) => v == null ? "–" : r.us ? "$" + f(v, 2) : f(v);
   if (!held.length) {
-    $("#pfbox").innerHTML = `<div class="big"><span>수량 입력 전</span><b class="s">—</b><div class="row"><span>수량·평단·예수금을 넣으면 평가액·손익·비중 계산</span></div></div><div style="margin-top:10px"><button class="btn p" id="pfedit">보유 입력</button></div>`;
+    $("#pfbox").innerHTML = `<div class="big"><span>수량 입력 전</span><b class="s">—</b><div class="row"><span>수량·평단·예수금을 넣으면 평가액·손익·비중 계산</span></div></div><div style="margin-top:10px;display:flex;gap:8px"><button class="btn p" id="pfedit">보유 입력</button>${nhBtnHTML()}</div>`;
   } else {
     const W = v => v / tot * 100, srt = [...held].sort((a, b) => b.val - a.val);
     const parts = [...held.map(r => ({v: r.val, c: r.col, t: `${r.n} ${W(r.val).toFixed(2)}%`})), {v: cash, c: CASHC, t: `현금 ${W(cash).toFixed(2)}%`}];
     $("#pfbox").innerHTML = `<div class="big"><span>총 평가자산 · 종가×수량 + 예수금${fx ? ` · 환율 ${f(fx, 1)}` : ""}</span><b>${f(tot)}원</b>
       <div class="row"><span>평가손익</span><span class="${cl(pnl)}">${pnl < 0 ? "−" : "+"}${f(Math.abs(pnl))}원 (${pc(cost ? pnl / cost * 100 : null, 2)})</span></div>
-      <div class="row"><span>현금</span><span>${f(cash)}원 (${W(cash).toFixed(2)}%)</span></div>${cash < 0 ? `<div class="row"><span class="fail">예수금이 음수 · 보유 수정에서 실제 예수금으로 고쳐 주세요</span></div>` : ""}</div>
+      <div class="row"><span>현금${pf.cash_nh != null ? ` <small>NH ${wonS(pf.cash_nh)} 자동</small>` : ""}</span><span>${f(cash)}원 (${W(cash).toFixed(2)}%)</span></div>${cash < 0 ? `<div class="row"><span class="fail">예수금이 음수 · 보유 수정에서 실제 예수금으로 고쳐 주세요</span></div>` : ""}</div>
       <div class="donut">${donutSVG(parts, "총자산", wonS(tot))}
        <table class="wt"><tr><th>종목</th><th class="n">비중</th><th class="n">수익률</th></tr>
         ${srt.map(r => `<tr><td><div class="nm"><i class="sw" style="background:${r.col}"></i><span>${esc(nmS(r))}</span></div></td><td class="n">${W(r.val).toFixed(2)}%</td><td class="n ${cl(r.ret)}">${pc(r.ret, 2)}</td></tr>`).join("")}
@@ -936,11 +936,11 @@ async function renderPf() {
       <div class="scroll"><table><tr><th>종목</th><th class="n">수량</th><th class="n">평단</th><th class="n">종가</th><th class="n">평가액</th><th class="n">수익률</th></tr>
       ${held.map(r => `<tr><td>${esc(r.n)}<div class="cc">${r.us ? "USD" : r.c}</div></td><td class="n">${f(r.q)}</td><td class="n">${F(r, r.avg)}</td><td class="n">${F(r, r.close)}</td><td class="n">${f(r.val)}</td><td class="n ${cl(r.ret)}">${pc(r.ret, 2)}${r.approx ? '<div class="cc">현재 환율 근사</div>' : ""}</td></tr>`).join("")}</table></div>
       ${(() => { const by = {}; held.forEach(r => { const k = (pf[r.c] || {}).acct || acctDef(r.us ? "US" : "KR", "s"); (by[k] = by[k] || {v: 0, c: 0, n: []}); by[k].v += r.val; by[k].c += r.cost || 0; by[k].n.push(nmS(r)); });
-        return `<div class="sub">계좌별 <small>현금은 계좌 구분 없이 합산</small></div>` + Object.entries(by).map(([k, x]) => `<div class="kv"><span>${ACN(k)} <small class="cc">${esc(x.n.join("·"))}</small></span><b>${f(x.v)}원 <span class="${cl(x.v - x.c)}" style="font-size:12px">${x.c ? pc((x.v / x.c - 1) * 100, 2) : ""}</span></b></div>`).join(""); })()}
+        return `<div class="sub">계좌별 <small>현금은 계좌 구분 없이 합산${pf.nh_ts ? ` · NH는 ${esc(pf.nh_ts.slice(5, 16).replace("-", "/").replace("T", " "))} 증권사 잔고` : ""}</small></div>` + Object.entries(by).map(([k, x]) => `<div class="kv"><span>${ACN(k)} <small class="cc">${esc(x.n.join("·"))}</small></span><b>${f(x.v)}원 <span class="${cl(x.v - x.c)}" style="font-size:12px">${x.c ? pc((x.v / x.c - 1) * 100, 2) : ""}</span></b></div>`).join(""); })()}
       <div class="cc" style="margin-top:4px">종가는 사이트 수집 종가(국내 네이버·미국 Yahoo) · 증권사 화면 평가액과 조금 다를 수 있음 · 계좌는 보유 수정에서 지정</div></details>
-      <div style="margin-top:10px"><button class="btn" id="pfedit">보유 수정</button></div>`;
+      <div style="margin-top:10px;display:flex;gap:8px"><button class="btn" id="pfedit">보유 수정</button>${nhBtnHTML()}</div>`;
   }
-  $("#pfedit").addEventListener("click", editPf);
+  $("#pfedit").addEventListener("click", editPf); $("#nhbtn").addEventListener("click", nhWin);
   renderRisk(); renderSize(); renderPlanTable();
   const ok = rows.filter(r => !r.h.err);
   let hc = store.get("jps_h", null); if (!ok.some(r => r.c === hc)) hc = ok.length ? ok[0].c : null;
@@ -1212,12 +1212,13 @@ function editPf() {
       <div class="two"><label>수량(주)<input inputmode="numeric" data-c="${esc(it.c)}" data-k="q" value="${val(it.c, "q")}"></label><label>평단(${it.us ? "$" : "원"})<input inputmode="decimal" data-c="${esc(it.c)}" data-k="avg" value="${val(it.c, "avg")}"></label></div>
       ${it.us ? `<label>원화 환산 평단(원, 선택) · 증권사 화면의 원화 취득단가<input inputmode="decimal" data-c="${esc(it.c)}" data-k="avgk" value="${val(it.c, "avgk")}"></label>` : ""}
       <label>계좌<select data-s="1" data-c="${esc(it.c)}" data-k="acct">${Object.entries(ACCT0).map(([k, a]) => `<option value="${k}"${(val(it.c, "acct") || acctDef(it.us ? "US" : "KR", "s")) === k ? " selected" : ""}>${a.n}</option>`).join("")}</select></label>
+      ${pf.cash_nh != null && (val(it.c, "acct") || acctDef(it.us ? "US" : "KR", "s")) === "nh" && !it.us ? `<p class="cc o">NH 자동 연동 · 다음 갱신(06:10·20:10) 때 증권사 수량·평단으로 다시 맞춰짐</p>` : ""}
       <label>업종 이름(선택) · 비우면 자동(국내 = 네이버 업종, 미국 반도체주 = 반도체) · Risk Dashboard 묶음용<input data-s="1" data-c="${esc(it.c)}" data-k="sec" value="${val(it.c, "sec")}" placeholder="예: 반도체"></label>`).join("") || `<p class="cc" style="margin-top:12px">보유 종목 없음</p>`}
     <h3>종목 추가</h3>
     <div class="chips"><button class="chip${F.mk === "kr" ? " on" : ""}" data-mk="kr">국내</button><button class="chip${F.mk === "us" ? " on" : ""}" data-mk="us">미국</button></div>
     <div class="srch" style="margin-top:4px"><input id="pfq" placeholder="${F.mk === "kr" ? "종목명 · 코드" : "티커 · 영문 이름"}" autocomplete="off" inputmode="search"><div class="sug" id="pfsug"></div></div>
     <p class="cc">${F.mk === "kr" ? "국내: 시총 1,000억 이상은 차트·매도 레벨까지 계산" : "미국: 시총 상위 100 종목에서 선택 · 그 밖의 종목은 추가 요청"}</p>
-    <h3>현금</h3><label>원화 예수금(원)<input inputmode="numeric" data-k="cash_krw" value="${esc(F.v.cash_krw ?? "")}"></label><label>외화 예수금 원화 환산(원)<input inputmode="numeric" data-k="cash_usdk" value="${esc(F.v.cash_usdk ?? "")}"></label><label>기타 예수금(ISA 등, 원)<input inputmode="numeric" data-k="cash_etc" value="${esc(F.v.cash_etc ?? "")}"></label>
+    <h3>현금</h3>${pf.cash_nh != null ? `<div class="kv"><span>NH 예수금(D+2) <small class="cc">자동 · 직접 수정 안 됨</small></span><b>${f(pf.cash_nh)}원</b></div>` : ""}<label>원화 예수금(원)${pf.cash_nh != null ? " · NH 빼고 다른 계좌" : ""}<input inputmode="numeric" data-k="cash_krw" value="${esc(F.v.cash_krw ?? "")}"></label><label>외화 예수금 원화 환산(원)<input inputmode="numeric" data-k="cash_usdk" value="${esc(F.v.cash_usdk ?? "")}"></label><label>기타 예수금(ISA 등, 원)<input inputmode="numeric" data-k="cash_etc" value="${esc(F.v.cash_etc ?? "")}"></label>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn p" id="pfsave">저장</button><button class="btn" id="pfcancel">취소</button></div></div>`;
   const draw = () => {
     $("#winbody").innerHTML = body();
@@ -1237,7 +1238,7 @@ function editPf() {
       const mk = e.target.closest("[data-mk]"); if (mk) { readForm(); F.mk = mk.dataset.mk; draw(); return; }
       const ad = e.target.closest("[data-add]"); if (ad) { readForm(); F.list.push(F.mk === "us" ? {c: ad.dataset.add, us: true} : {c: ad.dataset.add}); draw(); return; }
       if (e.target.closest("#pfcancel")) { closeWin(); return; }
-      if (e.target.closest("#pfsave")) { readForm(); const out = {list: F.list}; for (const it of F.list) if (F.v[it.c]) out[it.c] = F.v[it.c]; ["cash_krw", "cash_usdk", "cash_etc"].forEach(k => { if (F.v[k] != null) out[k] = F.v[k]; });
+      if (e.target.closest("#pfsave")) { readForm(); const out = {list: F.list}; for (const it of F.list) if (F.v[it.c]) out[it.c] = F.v[it.c]; ["cash_krw", "cash_usdk", "cash_etc"].forEach(k => { if (F.v[k] != null) out[k] = F.v[k]; }); ["cash_nh", "nh_ts"].forEach(k => { if (pf[k] != null) out[k] = pf[k]; });
         trAcctSync(out); const dif = pfDiff(pf, out).map(x => ({...x, acct: (out[x.it.c] || pf[x.it.c] || {}).acct || acctDef(x.it.us ? "US" : "KR", "s")})), cashEd = ["cash_krw", "cash_usdk", "cash_etc"].some(k => (+pf[k] || 0) !== (+out[k] || 0)); store.set("jps_pf", out); closeWin(); renderPf(); if (dif.length) pfToTrades(dif, cashEd); }
     };
   });
@@ -1269,7 +1270,7 @@ function pfToTrades(dif, cashEd) {
     const applyCash = () => { if (!document.getElementById("ptcash").checked) return; const pf = pfGet();
       for (const x of dif) { const amt = x.pp * x.q, rt = rateOf(x.acct, !!x.it.us);
         if (x.it.us) { const fx = fxAt(iso2k(x.d)) || (D.meta.fx && D.meta.fx.price) || 0; pf.cash_usdk = Math.round((+pf.cash_usdk || 0) + (x.side === "b" ? -1 : 1) * amt * fx); }
-        else pf.cash_krw = Math.round((+pf.cash_krw || 0) + (x.side === "b" ? -(amt * (1 + rt.buy / 100)) : amt * (1 - rt.sell / 100))); }
+        else if (!nhLive(x.acct)) pf.cash_krw = Math.round((+pf.cash_krw || 0) + (x.side === "b" ? -(amt * (1 + rt.buy / 100)) : amt * (1 - rt.sell / 100))); }
       store.set("jps_pf", pf); renderPf(); };
     $("#ptno").addEventListener("click", () => { if (document.getElementById("ptcash").checked && !readPx()) return; applyCash(); closeWin(); });
     $("#ptgo").addEventListener("click", () => {
@@ -1446,7 +1447,7 @@ async function renderTrd() {
   const closedL = [...closed].sort((a, b) => (b.x.legs.at(-1).d || "").localeCompare(a.x.legs.at(-1).d || "")).map(o => o.x.n ? `<div class="trow2" style="cursor:default"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일 · ${o.x.n}건 합침</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
     <div class="cc">${ACN(acOf(o))} · 실현손익 <b class="${cl(o.x.pnl)}">${o.x.pnl < 0 ? "−" : "+"}${o.t.m === "US" ? "$" + f(Math.abs(o.x.pnl), 2) : f(Math.abs(Math.round(o.x.pnl))) + "원"}</b> · ${o.x.subR.slice().sort((a, b) => a.t.ed.localeCompare(b.t.ed)).map(z => `<a href="#" data-tr="${esc(z.t.id)}" class="a">${esc(z.t.ed.slice(5))} ${pc(z.x.ret, 1)}</a>`).join(" · ")} · <a href="#" data-mg="${esc(o.t.c)}" class="s">나눠 보기</a></div></div>`
     : `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
-    <div class="cc">${tags(o)} · ${XW_NM[o.x.why] || ""}${o.t.plan === "y" ? " · 계획 지킴" : o.t.plan === "n" ? ' · <span class="o">계획 못 지킴</span>' : ""} · 실현 ${o.x.R != null ? sg(o.x.R) + "R" : "R –"} · MFE ${pc(o.x.mfe, 1)}${o.x.mfeR != null ? `(${sg(o.x.mfeR, 1)}R)` : ""} · MAE ${pc(o.x.mae, 1)}${o.x.maeR != null ? `(${sg(o.x.maeR, 1)}R)` : ""} · <a href="#" data-mg="${esc(o.t.c)}" class="s">이 종목 합치기</a></div></div>`).join("");
+    <div class="cc">${tags(o)} · ${XW_NM[o.x.why] || (/NH 연동/.test(o.t.memo || "") ? '<span class="o">매도 사유 고르기</span>' : "")}${o.t.plan === "y" ? " · 계획 지킴" : o.t.plan === "n" ? ' · <span class="o">계획 못 지킴</span>' : ""} · 실현 ${o.x.R != null ? sg(o.x.R) + "R" : "R –"} · MFE ${pc(o.x.mfe, 1)}${o.x.mfeR != null ? `(${sg(o.x.mfeR, 1)}R)` : ""} · MAE ${pc(o.x.mae, 1)}${o.x.maeR != null ? `(${sg(o.x.maeR, 1)}R)` : ""} · <a href="#" data-mg="${esc(o.t.c)}" class="s">이 종목 합치기</a></div></div>`).join("");
   $("#trbox").innerHTML = `<div class="chips" id="trchips">${[["all", "전체"], ["@nh", "NH"], ["@ma", "미래에셋"], ["@ss", "삼성"], ["A", "A형"], ["C", "C형"], ["E", "기타"]].map(([k, t]) => `<button class="chip${TF === k ? " on" : ""}" data-tf="${k}">${t} ${cnt(k)}</button>`).join("")}</div>
     <div class="sub" style="margin-top:8px">Trading Performance <small>${TF === "all" ? "전체" : TF[0] === "@" ? ACN(TF.slice(1)) : ST_NM[TF] || TY_NM[TF]} · 청산 완료 기준</small></div><div class="plist">${stat}</div>
     ${S && S.n < 10 ? `<div class="cc" style="margin-top:4px"><b class="o">표본 ${S.n}건</b> · 승률·기대값 구간이 넓어 아직 참고용</div>` : ""}
@@ -1604,6 +1605,7 @@ function editTrade(id) {
 }
 /* 매매를 보유에 반영: 매수 → 수량 더하고 평단 가중평균 · 매도 → 수량만 줄임(평단 그대로) · 국내는 원화 예수금도 선택 반영 */
 function trSync(F, isNew, newEx, cash) {
+  if (cash && nhLive(F.acct || acctDef(F.m, F.st))) cash = false;
   const pf = pfGet(), us = F.m === "US", cg = costGet(), v = Object.assign({}, pf[F.c] || {}), inList = pf.list.some(x => x.c === F.c && !!x.us === us);
   let q0 = +v.q || 0;
   if (isNew) {
@@ -1617,6 +1619,108 @@ function trSync(F, isNew, newEx, cash) {
   for (const x of newEx) { v.q = Math.max(0, (+v.q || 0) - +x.q); if (cash) pf.cash_krw = Math.round((+pf.cash_krw || 0) + x.p * x.q - (num(x.fee) ?? x.p * x.q * rateOf(F.acct || acctDef(F.m, F.st), false).sell / 100)); }
   if ((+v.q || 0) > 0) pf[F.c] = v; else { delete pf[F.c]; pf.list = pf.list.filter(x => !(x.c === F.c && !!x.us === us)); }
   store.set("jps_pf", pf);
+}
+/* ---------- NH 자동 연동 · nh.json = 서버가 NH 잔고·체결을 비밀번호로 잠근 파일(AES-256-GCM, 키 = PBKDF2-SHA256 600,000회)
+   이 기기에 비밀번호로 만든 키만 저장(jps_nhk) · 보유: NH 계좌 종목 수량·평단을 증권사 값으로 덮음 · 현금: NH 예수금(D+2)을 따로(cash_nh)
+   매매: 체결을 (날짜·종목·매수/매도)로 합쳐, 이미 기록된 수량보다 많은 만큼만 추가 → 몇 번 돌려도 중복 없음 · 시작일(jps_nh_since) 이전 체결은 안 건드림 */
+const NH_SALT = "JP-PM:nh:v1";
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b64e = u => { const a = new Uint8Array(u); let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); };
+let NHF = null, NHD = null, NHMSG = "", NHWARN = [], NHASK = false;
+async function nhFile(force) { if (NHF && !force) return NHF; try { const r = await fetch("nh.json?t=" + Date.now(), {cache: "no-store"}); NHF = r.ok ? await r.json() : null; } catch (e) { NHF = null; } return NHF; }
+async function nhDerive(pw, it) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(NH_SALT), iterations: it}, k, 256); }
+async function nhOpen(raw, F) { const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64d(F.iv)}, k, b64d(F.ct)))); }
+const nhOn = () => !!store.get("jps_nhk", null);
+const nhLive = acct => acct === "nh" && pfGet().cash_nh != null;   // NH 현금은 증권사 값이 들어오므로 손으로 더하고 빼지 않음
+function nhTrades(d, pf0) {
+  const since = store.get("jps_nh_since", null); if (!since) return 0;
+  const T = trGet(), mk = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), isNH = t => t.m === "KR" && (t.acct || acctDef(t.m, t.st)) === "nh";
+  const agg = new Map();
+  for (const e of d.ex || []) { if (e[0] < since) continue; const k = e[0] + "|" + e[2] + "|" + e[4], a = agg.get(k) || {d: e[0], o: e[1], c: e[2], n: e[3], s: e[4], q: 0, amt: 0};
+    a.q += e[5]; a.amt += e[5] * e[6]; a.o = Math.min(a.o, e[1]); agg.set(k, a); }
+  const L = [...agg.values()].sort((a, b) => a.d.localeCompare(b.d) || (a.s === b.s ? a.o - b.o : a.s === "b" ? -1 : 1));
+  let add = 0;
+  for (const a of L) {
+    const p = Math.round(a.amt / a.q * 100) / 100;
+    if (a.s === "b") { const rec = T.filter(t => isNH(t) && t.c === a.c && t.ed === a.d).reduce((s, t) => s + (+t.q || 0), 0), q = a.q - rec; if (q <= 0) continue;
+      const r = PFX && PFX.rows.find(z => z.c === a.c), e = r ? effPlan(r) : {};
+      T.push({id: mk(), m: "KR", c: a.c, n: a.n, acct: "nh", st: "s", ty: "E", why: [], ed: a.d, ep: p, q, fx: null, sl: e.sl ?? null, tp: e.tp2 ?? e.tp1 ?? null, ex: [], plan: "", memo: "NH 연동 자동 기록"}); add++; continue; }
+    const rec = T.filter(t => isNH(t) && t.c === a.c).reduce((s, t) => s + (t.ex || []).filter(x => x.d === a.d).reduce((u, x) => u + (+x.q || 0), 0), 0);
+    let left = a.q - rec; if (left <= 0) continue; add++;
+    for (const t of T.filter(t => isNH(t) && t.c === a.c).sort((x, y) => x.ed.localeCompare(y.ed))) { if (left <= 0) break;
+      const rem = (+t.q || 0) - (t.ex || []).reduce((u, x) => u + (+x.q || 0), 0); if (rem <= 0) continue; const q = Math.min(rem, left);
+      t.ex = [...(t.ex || []), {d: a.d, p, q, why: null, fee: null, fx: null}]; left -= q; }
+    if (left > 0) { const a0 = +((pf0[a.c] || {}).avg) || p;
+      T.push({id: mk(), m: "KR", c: a.c, n: a.n, acct: "nh", st: "s", ty: "E", why: [], ed: a.d, impd: a.d, imp: 1, ep: a0, q: left, fx: null, sl: null, tp: null,
+        ex: [{d: a.d, p, q: left, why: null, fee: null, fx: null}], plan: "", memo: "NH 연동 자동 기록 · 매수 기록이 없어 평단을 매수가로 씀(매수일 확인 필요)"}); }
+  }
+  if (add) trSet(T);
+  return add;
+}
+function nhHold(d) {
+  const pf = pfGet(), warn = [], api = new Map((d.hold || []).map(h => [h[0], h]));
+  for (const [c, h] of api) { const v = pf[c] || {};
+    if (v.acct && v.acct !== "nh" && (+v.q || 0) > 0) { warn.push(`${h[1]}: ${ACN(v.acct)} 보유로 입력돼 있어 NH 잔고 ${f(h[2])}주를 넣지 않음 · 한 종목은 한 계좌만 지원`); continue; }
+    pf[c] = {...v, q: h[2], avg: h[3], acct: "nh"}; if (!pf.list.some(x => x.c === c && !x.us)) pf.list.push({c}); }
+  for (const it of [...pf.list]) { if (it.us || api.has(it.c)) continue; const v = pf[it.c] || {};
+    if (v.acct === "nh") { delete pf[it.c]; pf.list = pf.list.filter(x => !(x.c === it.c && !x.us)); }
+    else if (!v.acct && (+v.q || 0) > 0) warn.push(`${(HC[it.c] || {}).n || (KRM && KRM._m[it.c] ? KRM._m[it.c][1] : it.c)}: 계좌가 비어 NH로 보이지만 NH 잔고에 없음 · 보유 수정에서 계좌 지정`); }
+  pf.cash_nh = Math.round(d.cash.d2); pf.nh_ts = d.ts; store.set("jps_pf", pf);
+  return warn;
+}
+async function nhSync(force) {
+  NHMSG = ""; const K = store.get("jps_nhk", null); if (!K) return null;
+  const F = await nhFile(force); if (!F) { NHMSG = "아직 NH 데이터 없음(다음 갱신 06:10·20:10 뒤 생김)"; return null; }
+  try { NHD = await nhOpen(b64d(K.k), F); } catch (e) { NHMSG = "풀리지 않음 · GitHub의 NH_VIEW_PW를 바꿨다면 여기서도 다시 입력"; NHD = null; return null; }
+  if (!force && store.get("jps_nh_ts", "") === NHD.ts) return NHD;
+  const first = pfGet().cash_nh == null, pf0 = JSON.parse(JSON.stringify(pfGet()));
+  const add = nhTrades(NHD, pf0); NHWARN = nhHold(NHD); store.set("jps_nh_ts", NHD.ts);
+  NHMSG = `${NHD.ts.slice(5, 16).replace("-", "/").replace("T", " ")} 잔고 반영${add ? ` · 매매 ${add}건 추가` : ""}`;
+  renderPf(); renderTrd();
+  NHASK = first && (+pf0.cash_krw || 0) > 0; if (NHASK) nhCashAsk(+pf0.cash_krw, Math.round(NHD.cash.d2));
+  return NHD;
+}
+function nhCashAsk(krw, nh) {
+  openWin("NH 예수금 정리", `<div class="form"><p class="huse" style="margin-top:12px"><b>NH 예수금 ${f(nh)}원을 자동으로 넣었어요</b>D+2 예수금(이미 산 주식 대금을 뺀 값)</p>
+    <p class="cc">지금 '원화 예수금' ${f(krw)}원 안에 NH 예수금이 들어 있었다면 빼야 두 번 세지 않아요.</p>
+    <div class="btns">${krw >= nh ? `<button class="btn p" id="nhcy">빼기 → ${f(krw - nh)}원</button>` : ""}<button class="btn" id="nhcn">그대로(다른 계좌 예수금만 들어 있음)</button></div>
+    ${krw < nh ? `<p class="cc">원화 예수금이 NH 예수금보다 적어 빼기는 없음 · 필요하면 보유 수정에서 고쳐 주세요</p>` : ""}</div>`, () => {
+    const y = document.getElementById("nhcy"); if (y) y.addEventListener("click", () => { const pf = pfGet(); pf.cash_krw = krw - nh; store.set("jps_pf", pf); closeWin(); renderPf(); });
+    $("#nhcn").addEventListener("click", closeWin); });
+}
+function nhBtnHTML() { const pf = pfGet(); return `<button class="btn" id="nhbtn">${nhOn() ? "NH 연동" + (pf.nh_ts ? " ✓" : "") : "NH 연동 켜기"}</button>`; }
+function nhWin() {
+  const on = nhOn(), pf = pfGet(), d = NHD;
+  openWin("NH 자동 연동", `<div class="form">${on ? `
+    <p class="huse" style="margin-top:12px"><b>${d ? `${esc(d.ts.slice(5, 16).replace("-", "/").replace("T", " "))} 기준` : "연동 켜짐"}</b>${esc(NHMSG || "하루 두 번(06:10·20:10) 증권사에서 받아 옴")}</p>
+    ${d ? `<div class="kv"><span>보유</span><b>${d.hold.length}종목</b></div><div class="kv"><span>예수금 D+2 <small class="cc">현금에 반영</small></span><b>${f(d.cash.d2)}원</b></div>
+     <div class="kv"><span>예수금 오늘 · D+1</span><b>${f(d.cash.d0)} · ${f(d.cash.d1)}원</b></div><div class="kv"><span>증권사 총평가</span><b>${f(d.tot)}원</b></div>
+     <div class="kv"><span>체결 조회</span><b>최근 ${d.days.length}거래일 · ${d.ex.length}건</b></div>
+     <div class="kv"><span>매매 기록 시작일</span><b>${esc(store.get("jps_nh_since", "–"))}</b></div>` : ""}
+    ${NHWARN.length ? `<ul class="why">${NHWARN.map(w => `<li class="fail">${esc(w)}</li>`).join("")}</ul>` : ""}
+    <p class="cc">NH 계좌 종목은 갱신 때마다 증권사 수량·평단으로 다시 맞춰져요 · 매도 사유는 매매성과에서 직접 고르세요 · 수수료·세금은 비용 설정 기준(증권사 실제값과 몇 원 다를 수 있음)</p>
+    <div class="btns"><button class="btn p" id="nhre">지금 다시 맞추기</button><button class="btn" id="nhoff">이 기기에서 끄기</button></div><p class="cc">끄면 NH 예수금은 원화 예수금에 합쳐지고, 보유는 마지막 값 그대로 남음</p><div></div>` : `
+    <p class="huse" style="margin-top:12px"><b>GitHub에 넣은 NH_VIEW_PW를 입력</b>이 기기에 한 번만 · 비밀번호 자체는 저장 안 하고 풀이용 키만 저장</p>
+    <label>열람 비밀번호<input type="password" id="nhpw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>NH 체결을 매매성과에 넣기 시작할 날짜<select id="nhsince"><option value="t">오늘부터(이전 매매는 이미 기록함)</option><option value="m">최근 30일 전부 · 같은 날짜·수량으로 이미 기록한 건 건너뜀</option></select></label>
+    <div class="cc fail" id="nherr"></div><div class="btns"><button class="btn p" id="nhgo">연동</button></div>
+    <p class="cc">잠긴 파일은 공개 저장소에 올라가지만 이 비밀번호 없이는 못 풀어요 · 다른 기기에서도 쓰려면 거기서도 한 번 입력</p>`}</div>`, () => {
+    const go = document.getElementById("nhgo");
+    if (go) go.addEventListener("click", async () => {
+      const pw = $("#nhpw").value, er = $("#nherr"); if (!pw) { er.textContent = "비밀번호를 넣으세요"; return; }
+      if (!(window.crypto && crypto.subtle)) { er.textContent = "이 브라우저는 암호 해제를 지원하지 않음"; return; }
+      go.disabled = true; er.textContent = "확인 중…";
+      const F = await nhFile(true); if (!F) { er.textContent = "아직 NH 데이터 파일이 없어요 · 몇 분 뒤 다시"; go.disabled = false; return; }
+      let raw = null; for (const p of [...new Set([pw, pw.trim()])]) { try { const r = await nhDerive(p, F.it); await nhOpen(r, F); raw = r; break; } catch (e) {} }
+      if (!raw) { er.textContent = "비밀번호가 맞지 않아요"; go.disabled = false; return; }
+      store.set("jps_nhk", {k: b64e(raw), it: F.it});
+      store.set("jps_nh_since", $("#nhsince").value === "m" ? (t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`)(new Date(Date.now() - 30 * 864e5)) : todayIso());
+      store.set("jps_nh_ts", ""); closeWin(); await nhSync(true); if (!NHASK) nhWin();
+    });
+    const re = document.getElementById("nhre"); if (re) re.addEventListener("click", async () => { re.disabled = true; await nhSync(true); closeWin(); nhWin(); });
+    const off = document.getElementById("nhoff"); if (off) off.addEventListener("click", () => { ["jps_nhk", "jps_nh_ts"].forEach(k => localStorage.removeItem(k)); const pf = pfGet(); if (pf.cash_nh != null) pf.cash_krw = Math.round((+pf.cash_krw || 0) + pf.cash_nh); delete pf.cash_nh; delete pf.nh_ts; store.set("jps_pf", pf); NHD = null; closeWin(); renderPf(); });
+  });
 }
 /* ---------- 포트폴리오 vs 벤치마크 (매매 기록으로 날마다 평가) ----------
    한국 거래일 t: V(t) = Σ 보유수량 × 원화 가격(t) · B(t) = 그날 매수 투입액(비용 포함, 장 시작 때 들어온 것으로 봄) · S(t) = 그날 매도 회수액(비용 뺀 값, 장 마감 때 나간 것으로 봄)
@@ -1952,6 +2056,7 @@ fetch("data.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r
   D = j; const g = (D.meta.generated || "").slice(5, 16).replace("T", " ").replace("-", "/");
   $("#hmeta").innerHTML = `기준 ${md(D.meta.asof)}<br>갱신 ${esc(g)}`;
   renderScr(); renderTop(); renderPf(); renderLog(); initWatch(); renderTrd(); loadGW().then(() => renderScr());
+  if (nhOn()) nhSync().catch(() => {});
 }).catch(e => { $("#clist").innerHTML = `<div class="empty">데이터를 불러오지 못함 (${esc(e.message)})</div>`; $("#hmeta").textContent = "오류"; });
 }
 </script>

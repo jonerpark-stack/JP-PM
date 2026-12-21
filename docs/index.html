@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261217-2245">
+<meta name="build" content="20261221-1830">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -935,7 +935,9 @@ async function renderPf() {
       <details class="more"><summary>▾ 보유 상세 · 수량·평단·평가액</summary>
       <div class="scroll"><table><tr><th>종목</th><th class="n">수량</th><th class="n">평단</th><th class="n">종가</th><th class="n">평가액</th><th class="n">수익률</th></tr>
       ${held.map(r => `<tr><td>${esc(r.n)}<div class="cc">${r.us ? "USD" : r.c}</div></td><td class="n">${f(r.q)}</td><td class="n">${F(r, r.avg)}</td><td class="n">${F(r, r.close)}</td><td class="n">${f(r.val)}</td><td class="n ${cl(r.ret)}">${pc(r.ret, 2)}${r.approx ? '<div class="cc">현재 환율 근사</div>' : ""}</td></tr>`).join("")}</table></div>
-      <div class="cc" style="margin-top:4px">종가는 사이트 수집 종가(국내 네이버·미국 Yahoo) · 증권사 화면 평가액과 조금 다를 수 있음</div></details>
+      ${(() => { const by = {}; held.forEach(r => { const k = (pf[r.c] || {}).acct || acctDef(r.us ? "US" : "KR", "s"); (by[k] = by[k] || {v: 0, c: 0, n: []}); by[k].v += r.val; by[k].c += r.cost || 0; by[k].n.push(nmS(r)); });
+        return `<div class="sub">계좌별 <small>현금은 계좌 구분 없이 합산</small></div>` + Object.entries(by).map(([k, x]) => `<div class="kv"><span>${ACN(k)} <small class="cc">${esc(x.n.join("·"))}</small></span><b>${f(x.v)}원 <span class="${cl(x.v - x.c)}" style="font-size:12px">${x.c ? pc((x.v / x.c - 1) * 100, 2) : ""}</span></b></div>`).join(""); })()}
+      <div class="cc" style="margin-top:4px">종가는 사이트 수집 종가(국내 네이버·미국 Yahoo) · 증권사 화면 평가액과 조금 다를 수 있음 · 계좌는 보유 수정에서 지정</div></details>
       <div style="margin-top:10px"><button class="btn" id="pfedit">보유 수정</button></div>`;
   }
   $("#pfedit").addEventListener("click", editPf);
@@ -1202,13 +1204,14 @@ function editPf() {
   const pf = pfGet(), F = {list: pf.list.map(x => ({...x})), v: JSON.parse(JSON.stringify(pf)), mk: "kr"};
   const nameOf = it => it.us ? ((USIDX || []).find(z => z[0] === it.c) || [0, it.c])[1] : (KRM && KRM._m[it.c] ? KRM._m[it.c][1] : it.c);
   const val = (c, k) => esc((F.v[c] || {})[k] ?? "");
-  const readForm = () => document.querySelectorAll("#winbody input[data-k]").forEach(i => { const tgt = i.dataset.c ? (F.v[i.dataset.c] = F.v[i.dataset.c] || {}) : F.v;
+  const readForm = () => document.querySelectorAll("#winbody input[data-k], #winbody select[data-k]").forEach(i => { const tgt = i.dataset.c ? (F.v[i.dataset.c] = F.v[i.dataset.c] || {}) : F.v;
     if (i.dataset.s) { const t = i.value.trim(); if (t) tgt[i.dataset.k] = t; else delete tgt[i.dataset.k]; return; }
     const v = i.value.replace(/[, ]/g, ""); if (v === "" || isNaN(+v)) delete tgt[i.dataset.k]; else tgt[i.dataset.k] = +v; });
   const body = () => `<div class="form">
     ${F.list.map((it, i) => `<h3 style="display:flex;justify-content:space-between;align-items:center">${esc(nameOf(it))} <span class="cc">${esc(it.c)}${it.us ? " · 미국" : ""}</span><button class="rb" data-rm="${i}" aria-label="${esc(nameOf(it))} 빼기" style="margin-left:auto">✕</button></h3>
       <div class="two"><label>수량(주)<input inputmode="numeric" data-c="${esc(it.c)}" data-k="q" value="${val(it.c, "q")}"></label><label>평단(${it.us ? "$" : "원"})<input inputmode="decimal" data-c="${esc(it.c)}" data-k="avg" value="${val(it.c, "avg")}"></label></div>
       ${it.us ? `<label>원화 환산 평단(원, 선택) · 증권사 화면의 원화 취득단가<input inputmode="decimal" data-c="${esc(it.c)}" data-k="avgk" value="${val(it.c, "avgk")}"></label>` : ""}
+      <label>계좌<select data-s="1" data-c="${esc(it.c)}" data-k="acct">${Object.entries(ACCT0).map(([k, a]) => `<option value="${k}"${(val(it.c, "acct") || acctDef(it.us ? "US" : "KR", "s")) === k ? " selected" : ""}>${a.n}</option>`).join("")}</select></label>
       <label>업종 이름(선택) · 비우면 자동(국내 = 네이버 업종, 미국 반도체주 = 반도체) · Risk Dashboard 묶음용<input data-s="1" data-c="${esc(it.c)}" data-k="sec" value="${val(it.c, "sec")}" placeholder="예: 반도체"></label>`).join("") || `<p class="cc" style="margin-top:12px">보유 종목 없음</p>`}
     <h3>종목 추가</h3>
     <div class="chips"><button class="chip${F.mk === "kr" ? " on" : ""}" data-mk="kr">국내</button><button class="chip${F.mk === "us" ? " on" : ""}" data-mk="us">미국</button></div>
@@ -1235,7 +1238,7 @@ function editPf() {
       const ad = e.target.closest("[data-add]"); if (ad) { readForm(); F.list.push(F.mk === "us" ? {c: ad.dataset.add, us: true} : {c: ad.dataset.add}); draw(); return; }
       if (e.target.closest("#pfcancel")) { closeWin(); return; }
       if (e.target.closest("#pfsave")) { readForm(); const out = {list: F.list}; for (const it of F.list) if (F.v[it.c]) out[it.c] = F.v[it.c]; ["cash_krw", "cash_usdk", "cash_etc"].forEach(k => { if (F.v[k] != null) out[k] = F.v[k]; });
-        const dif = pfDiff(pf, out), cashEd = ["cash_krw", "cash_usdk", "cash_etc"].some(k => (+pf[k] || 0) !== (+out[k] || 0)); store.set("jps_pf", out); closeWin(); renderPf(); if (dif.length) pfToTrades(dif, cashEd); }
+        const dif = pfDiff(pf, out).map(x => ({...x, acct: (out[x.it.c] || pf[x.it.c] || {}).acct || acctDef(x.it.us ? "US" : "KR", "s")})), cashEd = ["cash_krw", "cash_usdk", "cash_etc"].some(k => (+pf[k] || 0) !== (+out[k] || 0)); store.set("jps_pf", out); closeWin(); renderPf(); if (dif.length) pfToTrades(dif, cashEd); }
     };
   });
 }
@@ -1263,10 +1266,10 @@ function pfToTrades(dif, cashEd) {
     <p class="cc">'매매 기록은 안 함'을 눌러도 위 예수금 체크는 적용됨</p></div>`, () => {
     const readPx = () => { for (const [i, x] of dif.entries()) { const d = $(`#winbody [data-d="${i}"]`).value, p = num($(`#winbody [data-p="${i}"]`).value.replace(/[, ]/g, ""));
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !(p > 0)) { $("#pterr").textContent = `${x.n}: 날짜·가격을 넣으세요`; return false; } x.d = d; x.pp = p; } return true; };
-    const applyCash = () => { if (!document.getElementById("ptcash").checked) return; const pf = pfGet(), cg = costGet();
-      for (const x of dif) { const amt = x.pp * x.q;
+    const applyCash = () => { if (!document.getElementById("ptcash").checked) return; const pf = pfGet();
+      for (const x of dif) { const amt = x.pp * x.q, rt = rateOf(x.acct, !!x.it.us);
         if (x.it.us) { const fx = fxAt(iso2k(x.d)) || (D.meta.fx && D.meta.fx.price) || 0; pf.cash_usdk = Math.round((+pf.cash_usdk || 0) + (x.side === "b" ? -1 : 1) * amt * fx); }
-        else pf.cash_krw = Math.round((+pf.cash_krw || 0) + (x.side === "b" ? -(amt * (1 + cg.buy_kr / 100)) : amt * (1 - (cg.sell_kr + cg.tax_kr) / 100))); }
+        else pf.cash_krw = Math.round((+pf.cash_krw || 0) + (x.side === "b" ? -(amt * (1 + rt.buy / 100)) : amt * (1 - rt.sell / 100))); }
       store.set("jps_pf", pf); renderPf(); };
     $("#ptno").addEventListener("click", () => { if (document.getElementById("ptcash").checked && !readPx()) return; applyCash(); closeWin(); });
     $("#ptgo").addEventListener("click", () => {
@@ -1279,12 +1282,12 @@ function pfToTrades(dif, cashEd) {
       for (const x of dif) {
         const us = !!x.it.us, m = us ? "US" : "KR";
         if (x.side === "b") { const r = PFX && PFX.rows.find(z => z.c === x.it.c), e = r ? effPlan(r) : {};
-          T.push({id: id(), m, c: x.it.c, n: x.n, st: W.includes(x.it.c) ? catOf(x.it.c) : "s", ty: "E", why: [], ed: x.d, ep: x.pp, q: x.q, fx: us ? (x.fx || Math.round((fxAt(iso2k(x.d)) || 0) * 100) / 100) : null, sl: e.sl ?? null, tp: e.tp2 ?? e.tp1 ?? null, ex: [], plan: "", memo: "보유 수정에서 자동 기록"}); continue; }
+          T.push({id: id(), m, c: x.it.c, n: x.n, acct: x.acct, st: x.acct === "ma" ? "l" : x.acct === "nh" ? "s" : W.includes(x.it.c) ? catOf(x.it.c) : "s", ty: "E", why: [], ed: x.d, ep: x.pp, q: x.q, fx: us ? (x.fx || Math.round((fxAt(iso2k(x.d)) || 0) * 100) / 100) : null, sl: e.sl ?? null, tp: e.tp2 ?? e.tp1 ?? null, ex: [], plan: "", memo: "보유 수정에서 자동 기록"}); continue; }
         let left = x.q;
         const open = T.filter(t => t.c === x.it.c && t.m === m && !trCalc(t, null).closed).sort((a, b) => a.ed.localeCompare(b.ed));
         for (const t of open) { if (left <= 0) break; const rem = +t.q - (t.ex || []).reduce((a, e) => a + +e.q, 0), q = Math.min(rem, left);
           t.ex = [...(t.ex || []), {d: x.d, p: x.pp, q, why: x.why, fee: null, fx: us ? Math.round((fxAt(iso2k(x.d)) || 0) * 100) / 100 : null}]; left -= q; }
-        if (left > 0) T.push({id: id(), m, c: x.it.c, n: x.n, st: "l", ty: "E", why: [], ed: x.d, impd: x.d, imp: 1, ep: x.a0 || x.pp, q: left, fx: us ? Math.round((fxAt(iso2k(x.d)) || 0) * 100) / 100 : null, sl: null, tp: null,
+        if (left > 0) T.push({id: id(), m, c: x.it.c, n: x.n, acct: x.acct, st: x.acct === "nh" ? "s" : "l", ty: "E", why: [], ed: x.d, impd: x.d, imp: 1, ep: x.a0 || x.pp, q: left, fx: us ? Math.round((fxAt(iso2k(x.d)) || 0) * 100) / 100 : null, sl: null, tp: null,
           ex: [{d: x.d, p: x.pp, q: left, why: x.why, fee: null, fx: us ? Math.round((fxAt(iso2k(x.d)) || 0) * 100) / 100 : null}], plan: "", memo: "보유 수정에서 자동 기록 · 매수 기록이 없어 평단을 매수가로 씀(매수일 확인 필요)"});
       }
       trSet(T); applyCash(); closeWin(); renderTrd();
@@ -1332,14 +1335,21 @@ function trMerge(v) {
 }
 const trSet = v => store.set("jps_trades", trMerge(v));
 const costGet = () => Object.assign({buy_kr: 0, sell_kr: 0, tax_kr: 0.20, buy_us: 0, sell_us: 0}, store.get("jps_cost", {}));
+/* 계좌 3개: 계좌별 수수료(%, 매수·매도 같음) · 국내 매도는 거래세 추가 · 기본 계좌 = 미국 → 삼성, 장기 → 미래에셋, 스윙 → NH */
+const ACCT0 = {ss: {n: "삼성증권", kr: 0.015, us: 0.07}, nh: {n: "NH투자증권", kr: 0, us: 0}, ma: {n: "미래에셋", kr: 0.014, us: 0.22}};
+const acctGet = () => { const o = store.get("jps_acct", {}), r = {}; for (const k in ACCT0) r[k] = Object.assign({}, ACCT0[k], o[k] || {}); return r; };
+const acctDef = (m, st) => m === "US" ? "ss" : st === "l" ? "ma" : "nh";
+const ACN = k => (ACCT0[k] || {}).n || "–";
+function rateOf(acct, us) { const a = acctGet()[acct] || acctGet().nh, fee = us ? a.us : a.kr, tax = us ? 0 : costGet().tax_kr; return {buy: fee, sell: fee + tax}; }
 const ST_NM = {s: "스윙", l: "장기"}, TY_NM = {A: "A형", C: "C형", E: "기타"}, WHY_NM = {fun: "펀더멘털", rsi: "RSI", flow: "수급", theme: "테마", etc: "기타"}, XW_NM = {tp: "익절", sl: "손절", th: "투자 논리 훼손", etc: "기타"};
 const num = v => v === "" || v == null || isNaN(+v) ? null : +v;
 /* 한 건 계산 · 금액은 그 종목 통화(원 또는 $) · pnlS = 매수 환율로 고정한 원화(승패·Profit Factor용) · pnlK = 실제 원화(환율 효과 포함) */
 function trCalc(t, P) {
   const us = t.m === "US", cg = costGet(), q = +t.q || 0, ep = +t.ep || 0, fxE = us ? (num(t.fx) || fxAt(iso2k(t.ed)) || 0) : 1;
-  const bc = num(t.fee) ?? ep * q * (us ? cg.buy_us : cg.buy_kr) / 100;
+  const acct = t.acct || acctDef(t.m, t.st), rt = rateOf(acct, us);
+  const bc = num(t.fee) ?? ep * q * rt.buy / 100;
   const ex = (t.ex || []).filter(x => num(x.q) > 0 && num(x.p) > 0 && x.d).map(x => ({...x, q: +x.q, p: +x.p})).sort((a, b) => a.d.localeCompare(b.d));
-  const xc = x => num(x.fee) ?? x.p * x.q * (us ? cg.sell_us : cg.sell_kr + cg.tax_kr) / 100;
+  const xc = x => num(x.fee) ?? x.p * x.q * rt.sell / 100;
   const legs = ex.map(x => ({d: x.d, q: x.q, p: x.p, why: x.why, net: x.p * x.q - xc(x), fx: us ? (num(x.fx) || fxAt(iso2k(x.d)) || fxE) : 1}));
   const xq = legs.reduce((a, x) => a + x.q, 0), oq = Math.max(0, q - xq), closed = q > 0 && xq >= q - 1e-9;
   const proc = legs.reduce((a, x) => a + x.net, 0), basis = xq * ep + (q ? bc * xq / q : 0);
@@ -1377,7 +1387,8 @@ async function renderTrd() {
   const C = await Promise.all(T.map(async t => ({t, x: trCalc(t, await pxOf(t.c, t.m === "US"))})));
   if (seq !== trSeq) return;
   TRC = C;
-  const flt = o => TF === "all" || o.t.st === TF || o.t.ty === TF, cnt = k => C.filter(o => k === "all" || o.t.st === k || o.t.ty === k).length;
+  const acOf = o => o.t.acct || acctDef(o.t.m, o.t.st), hit = (o, k) => k === "all" || o.t.st === k || o.t.ty === k || "@" + acOf(o) === k;
+  const flt = o => hit(o, TF), cnt = k => C.filter(o => hit(o, k)).length;
   const CL = C.filter(o => o.x.closed), closed = CL.filter(flt), open = C.filter(o => !o.x.closed && flt(o)), S = trStats(closed);
   const row = (t, v, sub) => `<div class="pl"><span>${t}</span><b>${v}${sub ? `<small>${sub}</small>` : ""}</b></div>`;
   const stat = S ? `${row("누적 매매 횟수", `${S.n}건`, `청산 기준 · 진행 중 ${open.length}건`)}
@@ -1391,7 +1402,7 @@ async function renderTrd() {
     return rs.length ? `<tr><td colspan="6" class="a" style="font-size:12px">${title}</td></tr>` + rs.map(([t, xs]) => { const s = trStats(xs);
       return `<tr><td>${t}</td><td class="n">${s.n}</td><td class="n">${(s.wr * 100).toFixed(0)}%</td><td class="n ${cl(s.exp)}">${pc(s.exp, 1)}</td><td class="n">${sg(s.expR)}</td><td class="n">${pfTxt(s.pf)}</td></tr>`; }).join("") : ""; };
   const brk = CL.length ? `<div class="scroll"><table><tr><th>구분</th><th class="n">건수</th><th class="n">승률</th><th class="n">평균</th><th class="n">평균 R</th><th class="n">PF</th></tr>
-    ${grp("전략", o => o.t.st, ST_NM)}${grp("진입 유형", o => o.t.ty, TY_NM)}${grp("매도 사유(마지막 매도)", o => o.x.why, XW_NM)}${grp("계획 준수", o => o.t.plan || "", {y: "지킴", n: "못 지킴", "": "미기록"})}</table></div>
+    ${grp("계좌", o => acOf(o), Object.fromEntries(Object.entries(ACCT0).map(([k, a]) => [k, a.n])))}${grp("전략", o => o.t.st, ST_NM)}${grp("진입 유형", o => o.t.ty, TY_NM)}${grp("매도 사유(마지막 매도)", o => o.x.why, XW_NM)}${grp("계획 준수", o => o.t.plan || "", {y: "지킴", n: "못 지킴", "": "미기록"})}</table></div>
     <div class="cc" style="margin-top:4px">${CL.length < 30 ? `<b class="o">청산 ${CL.length}건</b> · 30건 미만이면 구분별 차이는 우연일 가능성이 큼 · ` : ""}필터와 상관없이 전체 청산 거래 기준</div>` : "";
   // 복기 진단 (5건 이상일 때)
   const winners = CL.filter(o => o.x.pnl > 0), losers = CL.filter(o => o.x.pnl < 0), effs = winners.map(o => o.x.eff).filter(v => v != null), lr = losers.map(o => o.x.R).filter(v => v != null), wm = winners.map(o => o.x.maeR).filter(v => v != null);
@@ -1403,19 +1414,19 @@ async function renderTrd() {
     ${yes.length && no.length ? `<li><b class="a">계획 준수</b> [사실] 지킨 거래 평균 ${pc(trStats(yes).exp, 2)}(${yes.length}건) vs 못 지킨 거래 ${pc(trStats(no).exp, 2)}(${no.length}건)</li>` : ""}</ul>
     <div class="cc">최고가·최저가는 일봉 고가·저가라 매수 전·매도 후 같은 날 움직임도 섞임 → 실제보다 조금 크게 나올 수 있음</div>`;
   const F$ = (o, v) => v == null ? "–" : o.t.m === "US" ? "$" + f(v, 2) : f(v);
-  const tags = o => `${ST_NM[o.t.st] || ""} · ${TY_NM[o.t.ty] || ""}${(o.t.why || []).length ? " · " + o.t.why.map(w => WHY_NM[w]).join("·") : ""}`;
+  const tags = o => `${ACN(acOf(o))} · ${ST_NM[o.t.st] || ""} · ${TY_NM[o.t.ty] || ""}${(o.t.why || []).length ? " · " + o.t.why.map(w => WHY_NM[w]).join("·") : ""}`;
   const openL = open.map(o => `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(k2iso(iso2k(o.t.ed)).slice(5))} · ${o.x.days == null ? "–" : o.x.days <= 0 ? "오늘 매수" : o.x.days + "일째"}</span><span class="r ${cl(o.x.uret)}">${pc(o.x.uret, 2)}</span></div>
     <div class="cc">${tags(o)} · 매수 ${F$(o, o.x.ep)} × ${f(o.x.oq)}${o.x.xq ? `(부분 매도 ${f(o.x.xq)})` : ""} · 현재 ${F$(o, o.x.now)}${o.x.uR != null ? ` · 지금 ${sg(o.x.uR)}R` : ""}${o.t.imp && o.t.ed === o.t.impd ? ' · <span class="o">가져온 기록: 매수일 확인 필요</span>' : ""}</div></div>`).join("");
   const closedL = [...closed].sort((a, b) => (b.x.legs.at(-1).d || "").localeCompare(a.x.legs.at(-1).d || "")).map(o => `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
     <div class="cc">${tags(o)} · ${XW_NM[o.x.why] || ""}${o.t.plan === "y" ? " · 계획 지킴" : o.t.plan === "n" ? ' · <span class="o">계획 못 지킴</span>' : ""} · 실현 ${o.x.R != null ? sg(o.x.R) + "R" : "R –"} · MFE ${pc(o.x.mfe, 1)}${o.x.mfeR != null ? `(${sg(o.x.mfeR, 1)}R)` : ""} · MAE ${pc(o.x.mae, 1)}${o.x.maeR != null ? `(${sg(o.x.maeR, 1)}R)` : ""}</div></div>`).join("");
-  $("#trbox").innerHTML = `<div class="chips" id="trchips">${[["all", "전체"], ["s", "스윙"], ["l", "장기"], ["A", "A형"], ["C", "C형"], ["E", "기타"]].map(([k, t]) => `<button class="chip${TF === k ? " on" : ""}" data-tf="${k}">${t} ${cnt(k)}</button>`).join("")}</div>
-    <div class="sub" style="margin-top:8px">Trading Performance <small>${TF === "all" ? "전체" : ST_NM[TF] || TY_NM[TF]} · 청산 완료 기준</small></div><div class="plist">${stat}</div>
+  $("#trbox").innerHTML = `<div class="chips" id="trchips">${[["all", "전체"], ["@nh", "NH"], ["@ma", "미래에셋"], ["@ss", "삼성"], ["s", "스윙"], ["l", "장기"], ["A", "A형"], ["C", "C형"], ["E", "기타"]].map(([k, t]) => `<button class="chip${TF === k ? " on" : ""}" data-tf="${k}">${t} ${cnt(k)}</button>`).join("")}</div>
+    <div class="sub" style="margin-top:8px">Trading Performance <small>${TF === "all" ? "전체" : TF[0] === "@" ? ACN(TF.slice(1)) : ST_NM[TF] || TY_NM[TF]} · 청산 완료 기준</small></div><div class="plist">${stat}</div>
     ${S && S.n < 10 ? `<div class="cc" style="margin-top:4px"><b class="o">표본 ${S.n}건</b> · 승률·기대값 구간이 넓어 아직 참고용</div>` : ""}
     <div class="sub">전략별 승률</div>${brk || `<div class="cc">청산 거래가 생기면 표시</div>`}
     <div class="sub">복기 진단</div>${diag}
     <div class="sub">진행 중 <small>${open.length}건 · 누르면 수정·매도 기록</small></div>${openL || `<div class="cc" style="padding:6px 0">없음</div>`}
     <div class="sub">청산 완료 <small>${closed.length}건</small></div>${closedL || `<div class="cc" style="padding:6px 0">없음</div>`}
-    <div class="cc" style="margin-top:8px">비용: 국내 매도 거래세 ${costGet().tax_kr}% + 수수료(매수 ${costGet().buy_kr}%·매도 ${costGet().sell_kr}%) · 미국 수수료(매수 ${costGet().buy_us}%·매도 ${costGet().sell_us}%) · 건별로 직접 넣은 비용이 있으면 그 값 · 수익률·R은 종목 통화 기준(환율 제외)</div>`;
+    <div class="cc" style="margin-top:8px">비용: 국내 매도 거래세 ${costGet().tax_kr}% + 계좌별 수수료(${Object.values(acctGet()).map(a => `${a.n} 국내 ${a.kr}%·해외 ${a.us}%`).join(" · ")}) · 건별로 직접 넣은 비용이 있으면 그 값 · 수익률·R은 종목 통화 기준(환율 제외)</div>`;
   renderBm(C);
 }
 $("#trbtns").addEventListener("click", e => {
@@ -1443,17 +1454,20 @@ function trImport() {
   });
 }
 function editCost() {
-  const c = costGet(), inp = (k, t) => `<label>${t}<input data-ck="${k}" inputmode="decimal" value="${c[k]}"></label>`;
-  openWin("비용 설정", `<div class="form"><p class="huse" style="margin-top:12px"><b>단위 %</b>매매 기록에 비용을 직접 넣지 않은 건에만 적용</p>
-    <h3>국내</h3><div class="three">${inp("buy_kr", "매수 수수료")}${inp("sell_kr", "매도 수수료")}${inp("tax_kr", "매도 거래세")}</div>
-    <p class="cc">2026년 매도 거래세: 코스피 0.05% + 농어촌특별세 0.15% = 0.20%, 코스닥 0.20%(2026.1.1 이후 양도분) · 수수료는 증권사·이벤트마다 달라 기본 0%</p>
-    <h3>미국</h3><div class="two">${inp("buy_us", "매수 수수료")}${inp("sell_us", "매도 수수료")}</div><p class="cc">미국은 거래세 대신 증권사 수수료·환전 비용이 붙음 · 양도소득세(연 250만 원 공제 후 22%)는 반영 안 함</p>
+  const c = costGet(), A = acctGet(), inp = (k, t, v) => `<label>${t}<input data-ck="${k}" inputmode="decimal" value="${v}"></label>`;
+  openWin("비용 설정", `<div class="form"><p class="huse" style="margin-top:12px"><b>단위 %</b>매수·매도 각각 붙는 계좌별 수수료 · 매매 기록에 비용을 직접 넣지 않은 건에만 적용</p>
+    ${Object.entries(A).map(([k, a]) => `<h3>${a.n}</h3><div class="two">${inp(k + ".kr", "국내 수수료", a.kr)}${inp(k + ".us", "해외 수수료", a.us)}</div>`).join("")}
+    <p class="cc">기본 계좌: 미국 주식 → 삼성증권 · 스윙 → NH투자증권 · 장기 → 미래에셋 · 보유 수정·매매 기록에서 종목마다 바꿀 수 있음</p>
+    <h3>국내 매도 거래세</h3>${inp("tax_kr", "거래세", c.tax_kr)}
+    <p class="cc">2026년: 코스피 0.05% + 농어촌특별세 0.15% = 0.20%, 코스닥 0.20%(2026.1.1 이후 양도분) · 미국 양도소득세(연 250만 원 공제 후 22%)·환전 비용은 반영 안 함</p>
     <div class="btns"><button class="btn p" id="cksave">저장</button></div></div>`, () => {
-    $("#cksave").addEventListener("click", () => { const o = {}; document.querySelectorAll("#winbody [data-ck]").forEach(i => { const v = num(i.value.replace(/[, %]/g, "")); o[i.dataset.ck] = v == null || v < 0 ? 0 : v; }); store.set("jps_cost", o); closeWin(); renderTrd(); });
+    $("#cksave").addEventListener("click", () => { const o = {}, cc = Object.assign({}, c);
+      document.querySelectorAll("#winbody [data-ck]").forEach(i => { let v = num(i.value.replace(/[, %]/g, "")); v = v == null || v < 0 ? 0 : v; const [a, b] = i.dataset.ck.split("."); if (b) (o[a] = o[a] || {})[b] = v; else cc[a] = v; });
+      store.set("jps_acct", o); store.set("jps_cost", cc); closeWin(); renderTrd(); });
   });
 }
 function backupWin() {
-  const keys = ["jps_trades", "jps_plan", "jps_pf", "jps_cost", "jps_ra", "watch", "watchCat", "watchMeta"], o = {app: "JP PM", v: 1, at: nowStr()};
+  const keys = ["jps_trades", "jps_plan", "jps_pf", "jps_cost", "jps_acct", "jps_ra", "watch", "watchCat", "watchMeta"], o = {app: "JP PM", v: 1, at: nowStr()};
   keys.forEach(k => { const v = store.get(k, null); if (v != null) o[k] = v; });
   const txt = JSON.stringify(o);
   openWin("백업·복원", `<div class="form"><p class="huse" style="margin-top:12px"><b>왜 필요한가</b>기록은 이 기기 브라우저에만 저장 · 사파리와 홈 화면 앱도 저장 공간이 따로라 옮길 때 씀 · 브라우저 데이터를 지우면 사라짐</p>
@@ -1471,7 +1485,8 @@ function backupWin() {
 /* 매매 입력·수정 */
 function editTrade(id) {
   const T = trGet(), old = id ? T.find(t => t.id === id) : null; if (id && !old) return;
-  const F = old ? JSON.parse(JSON.stringify(old)) : {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), m: "KR", st: "s", ty: "A", why: [], ed: todayIso(), ex: [], plan: ""};
+  const F = old ? JSON.parse(JSON.stringify(old)) : {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), m: "KR", st: "s", ty: "A", why: [], ed: todayIso(), ex: [], plan: "", acct: "nh"};
+  if (!F.acct) F.acct = acctDef(F.m, F.st);
   F.ex = F.ex || []; const isNew = !old, nx0 = F.ex.length;
   let sync = true, syncCash = true, delArm = false;
   const cur = () => F.m === "US" ? "$" : "원";
@@ -1483,6 +1498,7 @@ function editTrade(id) {
     ${isNew ? `<div class="chips"><button class="chip${F.m === "KR" ? " on" : ""}" data-fm="KR">국내</button><button class="chip${F.m === "US" ? " on" : ""}" data-fm="US">미국</button></div>
     <div class="srch" style="margin-top:4px"><input id="trq" placeholder="${F.m === "KR" ? "종목명 · 코드" : "티커 · 영문 이름(시총 상위 100)"}" autocomplete="off" inputmode="search"><div class="sug" id="trsug"></div></div>` : ""}
     <div class="huse"><b>선택</b>${F.c ? `${esc(F.n || F.c)} <span class="cc">${esc(F.c)}${F.m === "US" ? " · 미국" : ""}</span>` : '<span class="s">종목을 고르세요</span>'}</div>
+    <h3>계좌</h3>${chips("acct", Object.fromEntries(Object.entries(ACCT0).map(([k, a]) => [k, a.n])))}
     <h3>전략</h3>${chips("st", ST_NM)}<h3>진입 유형</h3>${chips("ty", TY_NM)}<h3>진입 근거 <span class="cc">여러 개 선택</span></h3>${chips("why", WHY_NM, true)}
     <h3>매수</h3>
     <div class="two"><label>매수일${F.m === "US" ? "(현지)" : ""}<input type="date" data-f="ed" value="${esc(F.ed || "")}"></label>${inp("ep", `매수가(${cur()})`)}</div>
@@ -1528,8 +1544,8 @@ function editTrade(id) {
     draw(); ensureKRM().catch(() => {}); loadUSIdx(); loadBench();
     $("#winbody").onclick = e => {
       const t = e.target;
-      const fm = t.closest("[data-fm]"); if (fm) { readForm(); F.m = fm.dataset.fm; F.c = F.n = null; F.fx = ""; draw(); return; }
-      const pk = t.closest("[data-pick]"); if (pk) { readForm(); F.c = pk.dataset.pick; F.n = pk.dataset.pn; prefill(); draw(); return; }
+      const fm = t.closest("[data-fm]"); if (fm) { readForm(); F.m = fm.dataset.fm; F.c = F.n = null; F.fx = ""; F.acct = F.m === "US" ? "ss" : "nh"; draw(); return; }
+      const pk = t.closest("[data-pick]"); if (pk) { readForm(); F.c = pk.dataset.pick; F.n = pk.dataset.pn; { const hv = pfGet()[F.c]; if (hv && hv.acct) F.acct = hv.acct; } prefill(); draw(); return; }
       const fc = t.closest("[data-fc]"); if (fc) { readForm(); const k = fc.dataset.fc, v = fc.dataset.v; if (fc.dataset.multi) { const a = new Set(F[k] || []); a.has(v) ? a.delete(v) : a.add(v); F[k] = [...a]; } else F[k] = v; draw(); return; }
       if (t.closest("#xadd")) { readForm(); F.ex.push({d: todayIso(), p: "", q: left() || "", why: "tp", fee: "", fx: F.m === "US" ? (Math.round((fxAt(iso2k(todayIso())) || 0) * 100) / 100 || "") : "", _n: 1}); draw(); return; }
       const xr = t.closest("[data-xrm]"); if (xr) { readForm(); F.ex.splice(+xr.dataset.xrm, 1); draw(); return; }
@@ -1566,9 +1582,10 @@ function trSync(F, isNew, newEx, cash) {
     v.avg = Math.round((q0 && v.avg ? (q0 * v.avg + q * ep) / nq : ep) * 100) / 100;
     if (us) { const fx = +F.fx; if (!q0) v.avgk = Math.round(ep * fx * 100) / 100; else if (v.avgk) v.avgk = Math.round((q0 * v.avgk + q * ep * fx) / nq * 100) / 100; }
     v.q = nq; q0 = nq; if (!inList) pf.list.push(us ? {c: F.c, us: true} : {c: F.c});
-    if (cash) pf.cash_krw = Math.round((+pf.cash_krw || 0) - ep * q - (num(F.fee) ?? ep * q * cg.buy_kr / 100));
+    if (cash) pf.cash_krw = Math.round((+pf.cash_krw || 0) - ep * q - (num(F.fee) ?? ep * q * rateOf(F.acct || acctDef(F.m, F.st), false).buy / 100));
+    if (!v.acct && F.acct) v.acct = F.acct;
   }
-  for (const x of newEx) { v.q = Math.max(0, (+v.q || 0) - +x.q); if (cash) pf.cash_krw = Math.round((+pf.cash_krw || 0) + x.p * x.q - (num(x.fee) ?? x.p * x.q * (cg.sell_kr + cg.tax_kr) / 100)); }
+  for (const x of newEx) { v.q = Math.max(0, (+v.q || 0) - +x.q); if (cash) pf.cash_krw = Math.round((+pf.cash_krw || 0) + x.p * x.q - (num(x.fee) ?? x.p * x.q * rateOf(F.acct || acctDef(F.m, F.st), false).sell / 100)); }
   if ((+v.q || 0) > 0) pf[F.c] = v; else { delete pf[F.c]; pf.list = pf.list.filter(x => !(x.c === F.c && !!x.us === us)); }
   store.set("jps_pf", pf);
 }

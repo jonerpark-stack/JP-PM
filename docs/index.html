@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261221-1935">
+<meta name="build" content="20261221-1945">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -1393,7 +1393,12 @@ async function renderTrd() {
   TRC = C;
   const acOf = o => o.t.acct || acctDef(o.t.m, o.t.st), hit = (o, k) => k === "all" || o.t.st === k || o.t.ty === k || "@" + acOf(o) === k;
   const flt = o => hit(o, TF), cnt = k => C.filter(o => hit(o, k)).length;
-  const CL = C.filter(o => o.x.closed), closed = CL.filter(flt), open = C.filter(o => !o.x.closed && flt(o)), S = trStats(closed);
+  // 합쳐 보는 종목(기본 샘씨엔에스): 청산된 매매를 한 건으로 묶음 · 손익·투입액 합, 수익률 = 손익 합 ÷ 투입액 합, 기간 = 첫 매수~마지막 매도
+  const MG = store.get("jps_merge", ["252990"]), mgd = {};
+  C.filter(o => o.x.closed && MG.includes(o.t.c)).forEach(o => { const k = o.t.m + "|" + o.t.c; (mgd[k] = mgd[k] || []).push(o); });
+  const mOne = rs => { const legs = rs.flatMap(o => o.x.legs).sort((a, b) => a.d.localeCompare(b.d)), ed = rs.map(o => o.t.ed).sort()[0], bs = rs.reduce((a, o) => a + o.x.xq * o.x.ep + o.x.bc, 0), pnl = rs.reduce((a, o) => a + o.x.pnl, 0);
+    return {t: {...rs[0].t, ed, id: null, plan: "", why: [], subs: rs.map(o => o.t.id)}, x: {...rs[0].x, closed: true, legs, pnl, ret: pnl / bs * 100, pnlS: rs.reduce((a, o) => a + o.x.pnlS, 0), pnlK: rs.reduce((a, o) => a + o.x.pnlK, 0), R: null, eff: null, mfe: null, mae: null, mfeR: null, maeR: null, why: legs.at(-1).why, days: dayDiff(iso2k(ed), iso2k(legs.at(-1).d)), n: rs.length, subR: rs}}; };
+  const CL = [...C.filter(o => o.x.closed && !MG.includes(o.t.c)), ...Object.values(mgd).map(mOne)], closed = CL.filter(flt), open = C.filter(o => !o.x.closed && flt(o)), S = trStats(closed);
   const row = (t, v, sub) => `<div class="pl"><span>${t}</span><b>${v}${sub ? `<small>${sub}</small>` : ""}</b></div>`;
   const stat = S ? `${row("누적 매매 횟수", `${S.n}건`, `청산 기준 · 진행 중 ${open.length}건`)}
     ${row("승률 (Win Rate)", `${(S.wr * 100).toFixed(1)}%`, `${S.w}승 ${S.l}패${S.n - S.w - S.l ? ` ${S.n - S.w - S.l}무` : ""} · 95% 구간 ${(S.wci[0] * 100).toFixed(0)}~${(S.wci[1] * 100).toFixed(0)}%`)}
@@ -1430,8 +1435,10 @@ async function renderTrd() {
       <div class="kv" style="margin-top:4px"><span>평단</span><b>${F$(Math.round(avg * 100) / 100)}</b><span>현재가</span><b>${F$(now)}</b><span>평가손익</span><b class="${cl(up)}">${up == null ? "–" : (up < 0 ? "−" : "+") + F$(Math.abs(Math.round(up * 100) / 100))}</b><span>이 종목 실현손익</span><b class="${cl(real)}">${real ? (real < 0 ? "−" : "+") + F$(Math.abs(Math.round(real))) : "없음"}</b></div>
       <div class="cc" style="margin-top:4px">매수 기록 ${rs.length}건 · ${rs.map(o => `<a href="#" data-tr="${esc(o.t.id)}" class="a">${esc(o.t.ed.slice(5))} ${f(o.x.oq)}주@${us ? f(o.x.ep, 2) : f(o.x.ep)}</a>`).join(" · ")} · 날짜를 누르면 수정·매도 기록</div></div>`;
   }).join("");
-  const closedL = [...closed].sort((a, b) => (b.x.legs.at(-1).d || "").localeCompare(a.x.legs.at(-1).d || "")).map(o => `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
-    <div class="cc">${tags(o)} · ${XW_NM[o.x.why] || ""}${o.t.plan === "y" ? " · 계획 지킴" : o.t.plan === "n" ? ' · <span class="o">계획 못 지킴</span>' : ""} · 실현 ${o.x.R != null ? sg(o.x.R) + "R" : "R –"} · MFE ${pc(o.x.mfe, 1)}${o.x.mfeR != null ? `(${sg(o.x.mfeR, 1)}R)` : ""} · MAE ${pc(o.x.mae, 1)}${o.x.maeR != null ? `(${sg(o.x.maeR, 1)}R)` : ""}</div></div>`).join("");
+  const closedL = [...closed].sort((a, b) => (b.x.legs.at(-1).d || "").localeCompare(a.x.legs.at(-1).d || "")).map(o => o.x.n ? `<div class="trow2" style="cursor:default"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일 · ${o.x.n}건 합침</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
+    <div class="cc">${ACN(acOf(o))} · 실현손익 <b class="${cl(o.x.pnl)}">${o.x.pnl < 0 ? "−" : "+"}${o.t.m === "US" ? "$" + f(Math.abs(o.x.pnl), 2) : f(Math.abs(Math.round(o.x.pnl))) + "원"}</b> · ${o.x.subR.slice().sort((a, b) => a.t.ed.localeCompare(b.t.ed)).map(z => `<a href="#" data-tr="${esc(z.t.id)}" class="a">${esc(z.t.ed.slice(5))} ${pc(z.x.ret, 1)}</a>`).join(" · ")} · <a href="#" data-mg="${esc(o.t.c)}" class="s">나눠 보기</a></div></div>`
+    : `<div class="trow2" data-tr="${esc(o.t.id)}"><div class="t"><b>${esc(o.t.n || o.t.c)}</b><span class="cc">${esc(o.t.ed.slice(5))}→${esc(o.x.legs.at(-1).d.slice(5))} · ${o.x.days}일</span><span class="r ${cl(o.x.ret)}">${pc(o.x.ret, 2)}</span></div>
+    <div class="cc">${tags(o)} · ${XW_NM[o.x.why] || ""}${o.t.plan === "y" ? " · 계획 지킴" : o.t.plan === "n" ? ' · <span class="o">계획 못 지킴</span>' : ""} · 실현 ${o.x.R != null ? sg(o.x.R) + "R" : "R –"} · MFE ${pc(o.x.mfe, 1)}${o.x.mfeR != null ? `(${sg(o.x.mfeR, 1)}R)` : ""} · MAE ${pc(o.x.mae, 1)}${o.x.maeR != null ? `(${sg(o.x.maeR, 1)}R)` : ""} · <a href="#" data-mg="${esc(o.t.c)}" class="s">이 종목 합치기</a></div></div>`).join("");
   $("#trbox").innerHTML = `<div class="chips" id="trchips">${[["all", "전체"], ["@nh", "NH"], ["@ma", "미래에셋"], ["@ss", "삼성"], ["A", "A형"], ["C", "C형"], ["E", "기타"]].map(([k, t]) => `<button class="chip${TF === k ? " on" : ""}" data-tf="${k}">${t} ${cnt(k)}</button>`).join("")}</div>
     <div class="sub" style="margin-top:8px">Trading Performance <small>${TF === "all" ? "전체" : TF[0] === "@" ? ACN(TF.slice(1)) : ST_NM[TF] || TY_NM[TF]} · 청산 완료 기준</small></div><div class="plist">${stat}</div>
     ${S && S.n < 10 ? `<div class="cc" style="margin-top:4px"><b class="o">표본 ${S.n}건</b> · 승률·기대값 구간이 넓어 아직 참고용</div>` : ""}
@@ -1448,6 +1455,7 @@ $("#trbtns").addEventListener("click", e => {
 });
 $("#trbox").addEventListener("click", e => {
   const c = e.target.closest("[data-tf]"); if (c) { TF = c.dataset.tf; renderTrd(); return; }
+  const mg = e.target.closest("[data-mg]"); if (mg) { e.preventDefault(); e.stopPropagation(); const L = store.get("jps_merge", ["252990"]), c = mg.dataset.mg; store.set("jps_merge", L.includes(c) ? L.filter(z => z !== c) : [...L, c]); renderTrd(); return; }
   const r = e.target.closest("[data-tr]"); if (r) { e.preventDefault(); editTrade(r.dataset.tr); }
 });
 function trImport() {

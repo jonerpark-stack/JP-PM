@@ -72,7 +72,8 @@ def main():
         log(f"잔고 HTTP {st} · 예수금 칸 없음 → 저장 안 함 · {b.get('rsp_msg', '')}"); return
     hold = [[code(x.get("iem_cd")), (x.get("iem_nm") or "").strip(), int(n(x.get("itg_bnc_qty"))), round(n(x.get("phs_pr")), 2), n(x.get("now_pr"))]
             for x in (b.get("Output_1") or []) if n(x.get("itg_bnc_qty")) > 0]
-    log(f"잔고 HTTP {st} · 보유 {len(hold)}종목")
+    o1 = b.get("Output_1") or []
+    log(f"잔고 HTTP {st} · 보유 {len(hold)}종목 · 잔고 행 {len(o1)}개(통합잔고>0 {sum(n(x.get('itg_bnc_qty')) > 0 for x in o1)} · 잔량>0 {sum(n(x.get('rsdl_qty')) > 0 for x in o1)} · 매도금액>0 {sum(n(x.get('sll_amt')) > 0 for x in o1)})")
     today = datetime.now(KST).date()
     ex, ok_days, bad = [], [], 0
     for k in range(DAYS, -1, -1):
@@ -87,7 +88,7 @@ def main():
             if q <= 0 or not side: continue
             p = n(x.get("cns_avg_uit_pr")) or (n(x.get("cns_amt")) / q if q else 0)
             ex.append([d.isoformat(), int(n(x.get("itg_orr_no"))), code(x.get("iem_cd")), (x.get("iem_nm") or "").strip(), side, q, round(p, 2)])
-    log(f"체결 조회 {len(ok_days)}일 성공 · {bad}일 실패 · 체결 {len(ex)}건")
+    log(f"체결 조회 {len(ok_days)}일 성공 · {bad}일 실패 · 체결 {len(ex)}건(매수 {sum(e[4] == 'b' for e in ex)} · 매도 {sum(e[4] == 's' for e in ex)})")
     doc = {"ts": datetime.now(KST).strftime("%Y-%m-%dT%H:%M"), "asof": today.isoformat(),
            "cash": {"d0": n(o0.get("dca")), "d1": n(o0.get("nxt_dd_dca")), "d2": n(o0.get("nxt2_dd_dca"))},
            "tot": n(o0.get("tot_eal_amt")), "aet": n(o0.get("tot_aet_amt")), "hold": hold, "ex": ex, "days": ok_days}

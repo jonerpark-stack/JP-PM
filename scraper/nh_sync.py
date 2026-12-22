@@ -70,10 +70,12 @@ def main():
     o0 = o0[0] if isinstance(o0, list) and o0 else o0
     if st != 200 or not isinstance(o0, dict) or "dca" not in o0:
         log(f"잔고 HTTP {st} · 예수금 칸 없음 → 저장 안 함 · {b.get('rsp_msg', '')}"); return
-    qty = lambda x: int(n(x.get("itg_bnc_qty")) or n(x.get("rsdl_qty")))   # 통합잔고가 0으로 오는 경우가 있어 잔량수량으로 대신
+    # 잔량수량(rsdl_qty) = 체결 기준 실제 보유 · 통합잔고(itg_bnc_qty)는 결제(D+2) 기준이라 오늘 산 건 0, 오늘 판 건 남아 있음 → 잔량 우선
+    qty = lambda x: int(n(x.get("rsdl_qty")) if "rsdl_qty" in x else n(x.get("itg_bnc_qty")))
     hold = [[code(x.get("iem_cd")), (x.get("iem_nm") or "").strip(), qty(x), round(n(x.get("phs_pr")), 2), n(x.get("now_pr"))]
             for x in (b.get("Output_1") or []) if qty(x) > 0]
     o1 = b.get("Output_1") or []
+    log("잔고 행별(통합>0, 잔량>0, 미결제>0, 매도금액>0):", [(n(x.get('itg_bnc_qty')) > 0, n(x.get('rsdl_qty')) > 0, n(x.get('ny_stl_qty')) > 0, n(x.get('sll_amt')) > 0) for x in o1])
     log(f"잔고 HTTP {st} · 보유 {len(hold)}종목 · 잔고 행 {len(o1)}개(통합잔고>0 {sum(n(x.get('itg_bnc_qty')) > 0 for x in o1)} · 잔량>0 {sum(n(x.get('rsdl_qty')) > 0 for x in o1)} · 매도금액>0 {sum(n(x.get('sll_amt')) > 0 for x in o1)})")
     today = datetime.now(KST).date()
     ex, ok_days, bad = [], [], 0

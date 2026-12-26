@@ -7,6 +7,9 @@ on:
     - cron: "10 21 * * 1-5"   # 06:10 KST 화~토: 미국장 마감(06:00) 뒤
     - cron: "10 11 * * 1-5"   # 20:10 KST 월~금: 한국 애프터장(NXT 20:00) 마감 뒤
   workflow_dispatch: {}
+  workflow_run:               # DART 실적을 새로 받으면 순위도 다시 계산
+    workflows: ["DART 분기 실적 갱신"]
+    types: [completed]
   push:
     branches: [main]
     paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py", "!scraper/fin_base.py", "!scraper/prelim.py"]

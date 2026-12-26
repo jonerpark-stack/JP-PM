@@ -1,9 +1,10 @@
 name: DART 분기 실적 갱신
 
-# 매주 토요일 05:00(한국시간) · 순위 계산에 쓰는 과거 분기 영업이익·배당·자사주(data/fin_base.json)와 잠정실적 최초 공개일(data/prelim.json) 저장
+# 매주 토요일 05:00, 일요일 16:00(한국시간) · 끝나면 update.yml이 이어서 순위를 다시 계산 · 순위 계산에 쓰는 과거 분기 영업이익·배당·자사주(data/fin_base.json)와 잠정실적 최초 공개일(data/prelim.json) 저장
 on:
   schedule:
-    - cron: "0 20 * * 5"
+    - cron: "0 20 * * 5"      # 토 05:00
+    - cron: "0 7 * * 0"       # 일 16:00: 금요일 저녁 공시까지 반영해 주간 순위를 마지막으로 확정
   workflow_dispatch: {}
   push:
     branches: [main]

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261226-1610">
+<meta name="build" content="20261226-1650">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -332,17 +332,17 @@ details.fd>summary::-webkit-details-marker{display:none}
     <tr><td>금액</td><td>각 자산의 20%(1,000만 원이면 200만 원)</td><td>자산의 30%(300만 원) · 현금 10%, 그중 5%(50만 원)는 항상 남김</td></tr>
     <tr><td>대상</td><td>시총 1,000억 원 · 20일 평균 거래대금 10억 원 이상, 금융 제외, 국내만</td><td>같음</td></tr>
     <tr><td>점수</td><td>실적 50(1년 영업이익 증가액÷시총, 분기 영업이익 증가율) + 추세 50(6개월 수익률, 52주 고점 근접)</td><td>1년 배당+자사주 매입÷시총 50 + 60일 변동성 낮은 정도 50 · 순이익이나 영업현금흐름이 플러스가 아니면 환원 0점</td></tr>
-    <tr><td>우선</td><td>1그룹: 분기 영업이익 증가 + 증가율이 직전 분기보다 높음 + 정기보고서 접수 60일 안 → 항상 2그룹보다 앞</td><td>없음</td></tr>
+    <tr><td>우선</td><td>1그룹: 분기 영업이익 증가 + 증가율이 직전 분기보다 높음 + 공시 60일 안(잠정실적이 나오면 그날부터, 정기보고서가 나오면 다시 셈) → 항상 2그룹보다 앞</td><td>없음</td></tr>
     <tr><td>매수</td><td>매주 마지막 거래일 종가로 순위 → 다음 거래일 시가, 10등 안에서 선택</td><td>같음</td></tr>
     <tr><td>매도</td><td>10거래일 지난 뒤 매주 점검, 20등 밖이면 교체</td><td>60거래일 지난 뒤 매주 점검, 상위 15% 밖이면 교체</td></tr>
     <tr><td>손절</td><td>매수가 − 6 × ATR(20, 매수 전날까지), 단 최대 −30%(한 번에 자산의 −6%)</td><td>매수가 −20%</td></tr>
     <tr><td>날짜 세기</td><td>산 날 = 0일째 · 장중에 손절선에 닿으면 매도(시가가 더 낮으면 시가) · 최소 보유 기간보다 손절이 먼저</td><td>같음</td></tr>
-    <tr><td>강한 베팅</td><td>한 번에 1종목, 자산의 25%까지 · 1그룹이면서 분기 영업이익 +30% 이상 + 일봉 RSI 30 아래 · 손절 −10%, 10거래일째 매도 · <span class="a">없앨지 검토 중</span>(시험에서 연 25.8% → 20.3%)</td><td>없음</td></tr>
+    <tr><td>강한 베팅</td><td>한 번에 1종목, 자산의 25%까지 · 1그룹이면서 분기 영업이익 +30% 이상 + 일봉 RSI 30 아래 · 손절 −10%, 10거래일째 매도 · <span class="a">없앨지 검토 중</span>(시험에서 수익을 늘리지 못함)</td><td>없음</td></tr>
     <tr><td>안 하는 것</td><td>물타기, 불타기, 익절선, RSI·골든크로스 매수</td><td>물타기, 익절선</td></tr>
     <tr><td>수급</td><td>점수에는 안 넣음 · 10등 안에서 고를 때 20일 외국인·기관 동반 순매도면 뒤로</td><td>참고만</td></tr>
   </tbody></table></div>
-  <div class="huse"><b class="o">한계</b>2020-08~2026-12 자료로 만들고 같은 자료로 시험한 규칙 · 시험 결과 연 25.8%(KOSPI 약 13%), 최대 낙폭 −42%, 많이 번 5종목을 빼면 16.2% · 앞으로도 그렇다는 뜻은 아님</div>
-  <div class="huse"><b>실적 기준</b>순위는 정기보고서만 사용 · 잠정실적까지 넣으면 연 29.6%였지만 차이가 확실하지 않아(95% 구간 −6.5 ~ +11.8%p) 신호검증 탭에 따로 기록하며 비교</div>
+  <div class="huse"><b class="o">한계</b>2020-08~2026-12 자료로 만들고 같은 자료로 시험한 규칙 · 시험 결과 연 약 30%(KOSPI 약 13%), 최대 낙폭 −40%, 많이 번 5종목을 빼면 약 20% · 앞으로도 그렇다는 뜻은 아님</div>
+  <div class="huse"><b>실적 기준</b>순위는 잠정실적·손익구조 변동 공시까지 포함 · 정기보고서만 쓰면 연 25.8%로 차이는 확정되지 않음(95% 구간 −6.5 ~ +11.8%p) · 정기보고서만 쓴 10종목은 신호검증 탭에 비교용으로 기록 · 공개일이 확인되지 않은 실적은 쓰지 않음</div>
   <div class="sec">— 기존 S·A·B 계산 규칙 <small>비교용</small></div>
   <div class="scroll"><table class="stack"><thead><tr><th>단계</th><th>규칙</th><th>근거</th></tr></thead><tbody id="rules"></tbody></table></div>
 
@@ -413,7 +413,7 @@ details.fd>summary::-webkit-details-marker{display:none}
     <tr><td>미국 보유종목 일봉</td><td>Yahoo 일봉(비공식)</td><td class="g">사용 중</td></tr>
     <tr><td>환율 · 미국 공매도</td><td>my-market rates.json · squeeze.json</td><td class="g">사용 중</td></tr>
     <tr><td>종목별 수급(외국인·기관·개인)</td><td>네이버 증권 투자자별 매매동향 · 최근 20거래일</td><td class="g">사용 중</td></tr>
-    <tr><td>과거 분기 영업이익·배당·자사주·현금흐름</td><td>DART 정기보고서(eddmpython/dartlab-data, CC BY 4.0) · 매주 토요일 새벽 갱신</td><td class="g">사용 중</td></tr>
+    <tr><td>과거 분기 영업이익·배당·자사주·현금흐름</td><td>DART 정기보고서(eddmpython/dartlab-data, CC BY 4.0) · 잠정실적·손익구조 변동 공시 포함 · 토요일 새벽과 일요일 오후 갱신</td><td class="g">사용 중</td></tr>
     <tr><td>프로그램 매매·연기금 등 세부 수급</td><td>키움 REST API(고정 IP 필요) 또는 KRX 회원 로그인</td><td class="a">미수집</td></tr>
     <tr><td>S&P 500 · 원/달러 일봉</td><td>Yahoo 일봉(비공식) · bench.json</td><td class="g">사용 중</td></tr>
     <tr><td>KOSPI · KOSDAQ 지수 · 국고채 3년</td><td>my-market krmkt.json · rates.json</td><td class="g">사용 중</td></tr>
@@ -1940,7 +1940,7 @@ const outBoth = r => !!(r.f20 && r.f20[0] < 0 && r.f20[1] < 0);
 const oyT = (v, turn) => v == null ? "적자" : turn ? "흑자 전환" : v >= 300 ? "+300% 이상" : pc(v, 0);
 const flT = r => r.f20 ? `20일 외국인 <span class="${cl(r.f20[0])}">${eok(r.f20[0])}</span> · 기관 <span class="${cl(r.f20[1])}">${eok(r.f20[1])}</span>` : "20일 수급 미확보";
 const rkMv = r => { const p = RKW.prev && RKW.prev.r[r.c], k = rkTab === "sw" ? 0 : 1, now = k ? r.lr : r.sr; if (!RKW.prev) return ""; const o = p && p[k]; return o == null ? '<span class="a">신규</span>' : o === now ? "지난주와 같음" : `지난주 ${o}등`; };
-const rkTags = r => [r.hc && rkTab === "sw" ? '<span class="tag w">지주회사 · 점수 부풀림 주의</span>' : "", outBoth(r) ? '<span class="tag w">외국인·기관 동반 순매도</span>' : "", rkTab === "sw" && r.g === 2 ? '<span class="tag">2그룹</span>' : "", r.pre && rkTab === "sw" ? `<span class="tag">잠정실적 나옴 · 포함하면 ${r.srp || "–"}등</span>` : ""].join("");
+const rkTags = r => [r.hc && rkTab === "sw" ? '<span class="tag w">지주회사 · 점수 부풀림 주의</span>' : "", outBoth(r) ? '<span class="tag w">외국인·기관 동반 순매도</span>' : "", rkTab === "sw" && r.g === 2 ? '<span class="tag">2그룹</span>' : "", r.src !== "정기" && rkTab === "sw" ? `<span class="tag">${r.src === "잠정" ? "잠정실적" : "손익구조 공시"} ${md(r.av)}</span>` : ""].join("");
 function rkRow(r, no) {
   const sw = rkTab === "sw";
   return `<div class="rk${no > RKW.rule.buy ? " lo" : ""}" data-rk="${r.c}"><span class="no">${no}</span><div><div class="cn">${esc(r.n)}</div><div class="cc">${esc(r.sec)} · ${mvTxt(r.mv)} · ${rkMv(r)}</div></div><div class="cp">${r1(sw ? r.s : r.ls)}점<small class="s">${f(r.close)}</small></div>
@@ -1969,7 +1969,7 @@ function rkWin(r) {
   openWin(`${r.n} · 스윙 ${r.sr ? r.sr + "등" : "–"} · 장투 ${r.lr ? r.lr + "등" : "–"}`, `<div class="huse" style="margin-top:12px">${esc(r.sec)} · 시총 ${mvTxt(r.mv)} · ${md(RKW.asof)} 종가 ${f(r.close)}</div>
     <div class="sec">— 스윙 점수 ${r1(r.s)} <small>${r.g}그룹</small></div>${rkBars(r.p, ["이익 증가액 ÷ 시총", "분기 이익 증가율", "6개월 수익률", "52주 고점 근접"])}
     <ul class="why"><li>${r.q} 영업이익 ${f(r.op[0])}억 → ${f(r.op[1])}억 원 · 전년 대비 ${oyT(r.oy, r.op[0] <= 0)} · 직전 분기는 ${oyT(r.oyp, r.tp)}</li>
-     <li>${r.g === 1 ? `증가율이 빨라졌고 공시 ${r.age}일째 → 1그룹(항상 2그룹보다 앞)` : r.age > R.age ? `공시 ${r.age}일째(60일 지남) → 2그룹` : r.oy == null || r.oy <= 0 ? "영업이익이 전년보다 줄었거나 적자 → 2그룹" : "증가율이 직전 분기보다 느려짐 → 2그룹"}</li><li>${dartA(r.rno, `${r.q} 정기보고서`)} · 점수 반영 시작 ${md(r.av)}${r.pre ? ` · ${dartA(r.pre[2], r.pre[0] === "손익구조" ? "손익구조 변동 공시" : "잠정실적")} ${md(r.pre[1])}(전년 대비 ${oyT(r.pre[3])}) → 포함하면 스윙 ${r.srp || "–"}등, 매매 기준은 정기보고서 순위` : ""}</li>${r.hc ? '<li class="fail">지주회사: 자회사 이익은 다 합쳐지고 시총은 지주회사 것만 써서 점수가 부풀려질 수 있음</li>' : ""}</ul>
+     <li>${r.g === 1 ? `증가율이 빨라졌고 공시 ${r.age}일째 → 1그룹(항상 2그룹보다 앞)` : r.age > R.age ? `공시 ${r.age}일째(60일 지남) → 2그룹` : r.oy == null || r.oy <= 0 ? "영업이익이 전년보다 줄었거나 적자 → 2그룹" : "증가율이 직전 분기보다 느려짐 → 2그룹"}</li><li>${dartA(r.rno, `${r.q} ${{정기: "정기보고서", 잠정: "잠정실적", 손익구조: "손익구조 변동 공시"}[r.src]}`)} · 점수 반영 시작 ${md(r.av)}${r.src !== "정기" ? ` · 정기보고서만 쓰면 스윙 ${r.srr || "–"}등 · 정기보고서가 나오면 확정치로 바뀌고 60일을 다시 셈` : ""}</li>${r.hc ? '<li class="fail">지주회사: 자회사 이익은 다 합쳐지고 시총은 지주회사 것만 써서 점수가 부풀려질 수 있음</li>' : ""}</ul>
     <div class="sec">— 장투 점수 ${r1(r.ls)}</div>${rkBars(r.lp, ["주주환원 ÷ 시총", "변동 작은 정도"])}
     <ul class="why"><li>1년 배당+자사주 매입 = 시총의 ${r1(r.ret)}% · 60일 하루 변동 ${f(r.vol, 2)}%</li></ul>
     <div class="sec">— 이 가격에 산다면</div>
@@ -2039,7 +2039,7 @@ async function renderRankLog() {
   const cell = v => v ? `<td class="n"><span class="${cl(v[0])}">${pc(v[0])}</span><div class="cc">KOSPI ${pc(v[1])}</div></td>` : `<td class="n s">대기</td>`;
   const avg = (key, k) => { const a = rows.map(r => (r[key + "_r"] || {})[k]).filter(v => v && v[1] != null); return a.length ? [mean(a.map(v => v[0])), mean(a.map(v => v[1]))] : null; };
   const tb = (key, t) => `<tr><td colspan="4"><b class="a">${t}</b></td></tr><tr><td>평균</td>${["5", "10", "20"].map(k => cell(avg(key, k))).join("")}</tr>` + has(key).slice(0, 26).map(r => `<tr><td>${md(r.d)}<div class="cc">${esc(r[key].slice(0, 2).map(x => x[1]).join(", "))} 외 ${r[key].length - 2}</div></td>${["5", "10", "20"].map(k => cell((r[key + "_r"] || {})[k])).join("")}</tr>`).join("");
-  $("#rklog").innerHTML = `<table><tr><th>주 마감</th><th class="n">5일</th><th class="n">10일</th><th class="n">20일</th></tr>${tb("sw", "스윙 10종목")}${tb("lt", "장투 10종목")}${has("pw").length ? tb("pw", "비교용: 잠정실적 포함 스윙 10종목") : ""}</table>`;
+  $("#rklog").innerHTML = `<table><tr><th>주 마감</th><th class="n">5일</th><th class="n">10일</th><th class="n">20일</th></tr>${tb("sw", "스윙 10종목")}${tb("lt", "장투 10종목")}${has("rw").length ? tb("rw", "비교용: 정기보고서만 쓴 스윙 10종목") : ""}</table>`;
 }
 
 /* ---------- 선택 기록 (이 기기에만 저장: jps_pick) · 매수 전 기록만 집계 ---------- */

@@ -20,8 +20,8 @@
 - 평일 20:10·20:40(한국시간) GitHub Actions가 자동 계산 → `docs/data.json`, `docs/all.json`, `docs/log.json`
 - 수동 실행: **Actions → JP SCREENING 갱신 → Run workflow**
 
-- 과거 분기 실적·배당·자사주: DART 정기보고서 정리본 [eddmpython/dartlab-data](https://huggingface.co/datasets/eddmpython/dartlab-data)(CC BY 4.0) → `data/fin_base.json`, 매주 토요일 새벽 갱신(`fin.yml`)
-- 잠정실적·손익구조 변동 공시의 최초 공개일·접수번호: 같은 데이터셋의 DART 공시 원문 → `data/prelim.json`(`scraper/prelim.py`). 본 순위는 정기보고서만 쓰고, 잠정 포함 순위는 비교용으로만 저장
+- 과거 분기 실적·배당·자사주: DART 정기보고서 정리본 [eddmpython/dartlab-data](https://huggingface.co/datasets/eddmpython/dartlab-data)(CC BY 4.0) → `data/fin_base.json`, 매주 토요일 새벽·일요일 오후 갱신(`fin.yml`)
+- 잠정실적·손익구조 변동 공시의 최초 공개일·접수번호: 같은 데이터셋의 DART 공시 원문 → `data/prelim.json`(`scraper/prelim.py`). 본 순위는 잠정실적까지 포함하고, 정기보고서만 쓴 순위는 비교용으로 저장. 최근 며칠치는 my-market `docs/dart.json`에서 보충
 - 주간 확정 순위 원본: `data/wk/기준일.json.gz`(접수번호·접수일·수집일·점수에 쓴 값·규칙 버전). 새 주 월요일 09시부터 덮어쓰지 않음
 
 ## 바꾸는 곳

@@ -2,10 +2,9 @@
 원자료: eddmpython/dartlab-data 의 dart/allFilings (CC BY 4.0, DART 공시 원문) 최근 110일
 저장: {종목: {분기 t: [접수일, 접수번호, "P" 잠정실적 | "S" 손익구조 변동, 영업이익(억 원, S는 연간), 전년 값]}} · 정정공시는 최초 공개일을 바꾸지 않으므로 제외
 수집일(at)과 공개일은 따로 저장. 공개일이 확인되지 않은 실적에는 날짜를 만들지 않음
+최근 며칠치 잠정실적은 rank.py가 my-market docs/dart.json(DART API, 10분마다)에서 fresh()로 더 받음
 사용: python scraper/prelim.py [이미 추린 parquet(rows 열 포함)]"""
 import datetime as dt, html, json, os, re, sys, time
-from concurrent.futures import ThreadPoolExecutor
-import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, "data", "prelim.json"); R = "eddmpython/dartlab-data"; DAYS = 110
 cell = lambda c: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", c))).strip()
 def table(raw):
@@ -17,6 +16,8 @@ def table(raw):
     return out
 def want(n): return (("잠정" in n and "실적" in n) or "손익구조" in n) and not re.search("자회사|정정|첨부", n)
 def load():
+    import pandas as pd
+    from concurrent.futures import ThreadPoolExecutor
     from huggingface_hub import HfApi, hf_hub_download
     cut = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))) - dt.timedelta(days=DAYS)).strftime("%Y%m%d")
     fs = sorted(x.path for x in HfApi().list_repo_tree(R, repo_type="dataset", path_in_repo="dart/allFilings", recursive=False) if re.search(r"/(20\d{6})\.parquet$", x.path) and x.path[-16:-8] >= cut)
@@ -53,6 +54,10 @@ def parse(nm, T):
                 y = x[2 if "당해" in x[1] or "당기" in x[1] else 1:]; cur = val(y[0]); yo = val(y[4]) if len(y) >= 7 else val(y[3]) if len(y) >= 5 else None; break
     f = lambda v: None if v is None or u is None else round(v * u / 1e8, 2); return k, f(cur), f(yo), cons, lab
 
+def fresh(items):
+    """my-market docs/dart.json의 잠정실적 공시 → build()에 넣을 목록"""
+    return [(x.get("code"), x["dt"], x["rno"], x["nm"], x["tbl"]) for x in items if x.get("cat") == "earn" and x.get("code") and x.get("tbl") and want(re.sub(r"\s", "", x["nm"]))]
+
 def build(L, base):
     out, cnt = {}, {"표 없음": 0, "기준 다름": 0, "분기 확인 안 됨": 0}
     for code, d, rno, nm, T in sorted(L, key=lambda x: x[2]):
@@ -73,7 +78,7 @@ def build(L, base):
 
 if __name__ == "__main__":
     base = json.load(open(os.path.join(ROOT, "data", "fin_base.json"), encoding="utf-8"))["c"]
-    if len(sys.argv) > 1: z = pd.read_parquet(sys.argv[1]); z = z[z.rcept_dt.astype(str) >= "20260908"]; L = [(r.stock_code, str(r.rcept_dt), str(r.rcept_no), r.report_nm, json.loads(r.rows)) for r in z.itertuples() if want(re.sub(r"\s", "", r.report_nm))]; upto = max(x[1] for x in L)
+    if len(sys.argv) > 1: import pandas as pd; z = pd.read_parquet(sys.argv[1]); z = z[z.rcept_dt.astype(str) >= "20260908"]; L = [(r.stock_code, str(r.rcept_dt), str(r.rcept_no), r.report_nm, json.loads(r.rows)) for r in z.itertuples() if want(re.sub(r"\s", "", r.report_nm))]; upto = max(x[1] for x in L)
     else: L, upto = load()
     out, cnt = build(L, base); old = {}
     try: old = json.load(open(OUT, encoding="utf-8"))["c"]

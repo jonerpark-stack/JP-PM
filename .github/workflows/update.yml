@@ -9,7 +9,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py", "!scraper/fin_base.py"]
+    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py", "!scraper/fin_base.py", "!scraper/prelim.py"]
 
 permissions:
   contents: write
@@ -33,7 +33,7 @@ jobs:
         run: python scraper/run.py /tmp/mm
       - name: 스윙·장투 순위(2026-12-26 확정 규칙)
         continue-on-error: true
-        run: python scraper/rank.py /tmp/mm
+        run: python scraper/rank.py /tmp/mm && python scraper/paper.py /tmp/mm
       - name: NH 잔고·체결 받아서 잠가 저장(로그에 개인정보 없음)
         continue-on-error: true
         env:
@@ -46,7 +46,7 @@ jobs:
         run: |
           git config user.name "screening-bot"
           git config user.email "screening-bot@users.noreply.github.com"
-          git add -A docs
+          git add -A docs data/wk
           git diff --cached --quiet && exit 0
           git commit -q -m "data: $(TZ=Asia/Seoul date '+%m/%d %H:%M')"
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q && exit 0; sleep 5; done

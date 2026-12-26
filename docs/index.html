@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261226-1420">
+<meta name="build" content="20261226-1610">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -243,7 +243,7 @@ details.more>summary{list-style:none;cursor:pointer;font:700 12.5px var(--mono);
 .mr .hd{display:flex;align-items:center;gap:8px}.mr .hd b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .vd{margin-left:auto;flex:none;white-space:nowrap;font:800 12px var(--mono);border-radius:4px;padding:3px 8px;border:1px solid #2e4a36;color:var(--ok)}
 .vd.sell{border-color:var(--orange);color:var(--orange)}.vd.cut2{border-color:var(--up);color:var(--up)}.vd.need{border-color:#3a4a68;color:var(--sub)}
-.mr .why{margin-top:6px}
+.mr .why{margin-top:6px}.why a{color:var(--amber)}
 .seg{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .seg button{border:1px solid #2c3a57;background:none;border-radius:4px;padding:4px 10px;min-height:32px;font:700 12px var(--mono);color:var(--sub)}
 .seg button.on{border-color:var(--amber);color:var(--amber)}
@@ -310,6 +310,12 @@ details.fd>summary::-webkit-details-marker{display:none}
   <div id="bmbox"><div class="empty">계산 중</div></div>
 </section>
 <section id="v-log" class="hidden">
+  <div class="sec">— 내 선택 vs 후보 평균 <small>스윙 · 20거래일</small></div>
+  <div class="huse"><b>어떻게 읽나</b>매수 전에 적은 선택만 집계 · 같은 날 시가에 샀다고 보고 20거래일째 종가까지, 고른 종목 평균 − 그날 살 수 있던 10등 안 후보 평균(고른 종목 포함) · 같은 날 여러 개면 한 묶음</div>
+  <div id="pkbox"></div>
+  <div class="sec">— 모의 계좌 <small>2027년 시작</small></div>
+  <div class="huse"><b>어떻게 읽나</b>같은 규칙을 1,000만 원으로 돌린 계좌 · 무작위 = 10등 안에서 아무거나 고른 500개 · 순위 우선 = 1등부터 고른 1개 · 내 실제 수익률이 무작위 5~95% 범위 안이면 종목 선택 실력인지 운인지 구분 안 됨 · 수수료·거래세 반영, 배당 제외</div>
+  <div id="ppbox"></div>
   <div class="sec">— 새 규칙 주간 기록 <small>상위 10종목 평균 vs KOSPI</small></div>
   <div class="huse"><b>어떻게 읽나</b>매주 마지막 거래일 종가로 뽑은 10종목을 다음 거래일 시가에 똑같이 샀다고 가정 · 5·10·20거래일째 종가 · 수수료·세금 미반영</div>
   <div class="scroll" id="rklog"></div>
@@ -326,15 +332,17 @@ details.fd>summary::-webkit-details-marker{display:none}
     <tr><td>금액</td><td>각 자산의 20%(1,000만 원이면 200만 원)</td><td>자산의 30%(300만 원) · 현금 10%, 그중 5%(50만 원)는 항상 남김</td></tr>
     <tr><td>대상</td><td>시총 1,000억 원 · 20일 평균 거래대금 10억 원 이상, 금융 제외, 국내만</td><td>같음</td></tr>
     <tr><td>점수</td><td>실적 50(1년 영업이익 증가액÷시총, 분기 영업이익 증가율) + 추세 50(6개월 수익률, 52주 고점 근접)</td><td>1년 배당+자사주 매입÷시총 50 + 60일 변동성 낮은 정도 50 · 순이익이나 영업현금흐름이 플러스가 아니면 환원 0점</td></tr>
-    <tr><td>우선</td><td>1그룹: 분기 영업이익 증가 + 증가율이 직전 분기보다 높음 + 공시 60일 안 → 항상 2그룹보다 앞</td><td>없음</td></tr>
+    <tr><td>우선</td><td>1그룹: 분기 영업이익 증가 + 증가율이 직전 분기보다 높음 + 정기보고서 접수 60일 안 → 항상 2그룹보다 앞</td><td>없음</td></tr>
     <tr><td>매수</td><td>매주 마지막 거래일 종가로 순위 → 다음 거래일 시가, 10등 안에서 선택</td><td>같음</td></tr>
     <tr><td>매도</td><td>10거래일 지난 뒤 매주 점검, 20등 밖이면 교체</td><td>60거래일 지난 뒤 매주 점검, 상위 15% 밖이면 교체</td></tr>
-    <tr><td>손절</td><td>매수가 − 6 × ATR(20), 단 최대 −30%(한 번에 자산의 −6%)</td><td>매수가 −20%</td></tr>
-    <tr><td>강한 베팅</td><td>한 번에 1종목, 자산의 25%까지 · 1그룹이면서 분기 영업이익 +30% 이상 + 일봉 RSI 30 아래 · 손절 −10%, 10거래일째 매도</td><td>없음</td></tr>
+    <tr><td>손절</td><td>매수가 − 6 × ATR(20, 매수 전날까지), 단 최대 −30%(한 번에 자산의 −6%)</td><td>매수가 −20%</td></tr>
+    <tr><td>날짜 세기</td><td>산 날 = 0일째 · 장중에 손절선에 닿으면 매도(시가가 더 낮으면 시가) · 최소 보유 기간보다 손절이 먼저</td><td>같음</td></tr>
+    <tr><td>강한 베팅</td><td>한 번에 1종목, 자산의 25%까지 · 1그룹이면서 분기 영업이익 +30% 이상 + 일봉 RSI 30 아래 · 손절 −10%, 10거래일째 매도 · <span class="a">없앨지 검토 중</span>(시험에서 연 25.8% → 20.3%)</td><td>없음</td></tr>
     <tr><td>안 하는 것</td><td>물타기, 불타기, 익절선, RSI·골든크로스 매수</td><td>물타기, 익절선</td></tr>
     <tr><td>수급</td><td>점수에는 안 넣음 · 10등 안에서 고를 때 20일 외국인·기관 동반 순매도면 뒤로</td><td>참고만</td></tr>
   </tbody></table></div>
-  <div class="huse"><b class="o">한계</b>2020-08~2026-12 자료로 만들고 같은 자료로 시험한 규칙 · 시험 결과 연 약 27%(KOSPI 약 13%), 최대 낙폭 약 −39% · 앞으로도 그렇다는 뜻은 아님 · 잠정실적이 나오면 정기보고서보다 먼저 반영하는데 이 부분은 시험하지 못함</div>
+  <div class="huse"><b class="o">한계</b>2020-08~2026-12 자료로 만들고 같은 자료로 시험한 규칙 · 시험 결과 연 25.8%(KOSPI 약 13%), 최대 낙폭 −42%, 많이 번 5종목을 빼면 16.2% · 앞으로도 그렇다는 뜻은 아님</div>
+  <div class="huse"><b>실적 기준</b>순위는 정기보고서만 사용 · 잠정실적까지 넣으면 연 29.6%였지만 차이가 확실하지 않아(95% 구간 −6.5 ~ +11.8%p) 신호검증 탭에 따로 기록하며 비교</div>
   <div class="sec">— 기존 S·A·B 계산 규칙 <small>비교용</small></div>
   <div class="scroll"><table class="stack"><thead><tr><th>단계</th><th>규칙</th><th>근거</th></tr></thead><tbody id="rules"></tbody></table></div>
 
@@ -1543,11 +1551,11 @@ function editCost() {
   });
 }
 function backupWin() {
-  const keys = ["jps_trades", "jps_plan", "jps_pf", "jps_cost", "jps_acct", "jps_ra", "watch", "watchCat", "watchMeta"], o = {app: "JP PM", v: 1, at: nowStr()};
+  const keys = ["jps_trades", "jps_plan", "jps_pf", "jps_cost", "jps_acct", "jps_ra", "jps_rule", "jps_pick", "watch", "watchCat", "watchMeta"], o = {app: "JP PM", v: 1, at: nowStr()};
   keys.forEach(k => { const v = store.get(k, null); if (v != null) o[k] = v; });
   const txt = JSON.stringify(o);
   openWin("백업·복원", `<div class="form"><p class="huse" style="margin-top:12px"><b>왜 필요한가</b>기록은 이 기기 브라우저에만 저장 · 사파리와 홈 화면 앱도 저장 공간이 따로라 옮길 때 씀 · 브라우저 데이터를 지우면 사라짐</p>
-    <h3>백업 <span class="cc">매매 ${(o.jps_trades || []).length}건 · 계획 ${Object.keys(o.jps_plan || {}).length}종목 · 보유·관심 포함</span></h3>
+    <h3>백업 <span class="cc">매매 ${(o.jps_trades || []).length}건 · 계획 ${Object.keys(o.jps_plan || {}).length}종목 · 선택 기록 ${(o.jps_pick || []).length}건 · 보유·관심 포함</span></h3>
     <textarea readonly rows="5" style="font:11px var(--mono)">${esc(txt)}</textarea><div class="btns"><button class="btn p" id="bkcopy">복사</button></div>
     <h3>복원</h3><textarea id="rstt" rows="5" placeholder="백업한 글 붙여넣기" style="font:12px var(--mono)"></textarea>
     <p class="cc">붙여넣은 항목으로 지금 기기 값을 바꿈(들어 있지 않은 항목은 그대로) · 복원 후 새로고침</p><div class="cc fail" id="rsterr"></div><div class="btns"><button class="btn" id="rstgo">복원</button></div></div>`, () => {
@@ -1932,7 +1940,7 @@ const outBoth = r => !!(r.f20 && r.f20[0] < 0 && r.f20[1] < 0);
 const oyT = (v, turn) => v == null ? "적자" : turn ? "흑자 전환" : v >= 300 ? "+300% 이상" : pc(v, 0);
 const flT = r => r.f20 ? `20일 외국인 <span class="${cl(r.f20[0])}">${eok(r.f20[0])}</span> · 기관 <span class="${cl(r.f20[1])}">${eok(r.f20[1])}</span>` : "20일 수급 미확보";
 const rkMv = r => { const p = RKW.prev && RKW.prev.r[r.c], k = rkTab === "sw" ? 0 : 1, now = k ? r.lr : r.sr; if (!RKW.prev) return ""; const o = p && p[k]; return o == null ? '<span class="a">신규</span>' : o === now ? "지난주와 같음" : `지난주 ${o}등`; };
-const rkTags = r => [r.hc && rkTab === "sw" ? '<span class="tag w">지주회사 · 점수 부풀림 주의</span>' : "", outBoth(r) ? '<span class="tag w">외국인·기관 동반 순매도</span>' : "", rkTab === "sw" && r.g === 2 ? '<span class="tag">2그룹</span>' : "", r.src !== "DART" ? '<span class="tag">잠정실적</span>' : ""].join("");
+const rkTags = r => [r.hc && rkTab === "sw" ? '<span class="tag w">지주회사 · 점수 부풀림 주의</span>' : "", outBoth(r) ? '<span class="tag w">외국인·기관 동반 순매도</span>' : "", rkTab === "sw" && r.g === 2 ? '<span class="tag">2그룹</span>' : "", r.pre && rkTab === "sw" ? `<span class="tag">잠정실적 나옴 · 포함하면 ${r.srp || "–"}등</span>` : ""].join("");
 function rkRow(r, no) {
   const sw = rkTab === "sw";
   return `<div class="rk${no > RKW.rule.buy ? " lo" : ""}" data-rk="${r.c}"><span class="no">${no}</span><div><div class="cn">${esc(r.n)}</div><div class="cc">${esc(r.sec)} · ${mvTxt(r.mv)} · ${rkMv(r)}</div></div><div class="cp">${r1(sw ? r.s : r.ls)}점<small class="s">${f(r.close)}</small></div>
@@ -1946,10 +1954,11 @@ async function renderRank() {
   $("#rkchips").innerHTML = [["sw", "스윙"], ["lt", "장투"]].map(([v, t]) => `<button class="chip${rkTab === v ? " on" : ""}" data-k="${v}">${t}</button>`).join("");
   $("#rkhow").innerHTML = sw ? `<b>어떻게 쓰나</b>10등 안에서 골라 다음 거래일 시가에 매수 · 산 지 2주 뒤부터 20등 밖으로 밀리면 교체 · 대상 ${f(n)}종목` : `<b>어떻게 쓰나</b>10등 안에서 골라 매수 · 산 지 60거래일 뒤부터 상위 15%(${RKW.keep_lt}등) 밖이면 교체 · 대상 ${f(n)}종목`;
   const L = RKW.rows.filter(r => r[key]).sort((a, b) => a[key] - b[key]), top = L.slice(0, rkAll ? 20 : 10);
-  $("#rklist").innerHTML = top.map(r => (r[key] === R.buy + 1 ? `<div class="cut">여기부터 ${sw ? "보유만 가능 · 새로 사지는 않음" : "새로 사지 않음"}</div>` : "") + rkRow(r, r[key])).join("") + `<div class="btns"><button class="btn" id="rkmore">${rkAll ? "10등까지만" : "20등까지 보기"}</button></div><div class="cc" style="margin-top:6px">누르면 점수 구성·손절선·차트 · 후보는 숏노트로 이익이 늘어난 이유를 확인한 뒤 결정 · 규칙 계산 결과이며 매매 권고 아님</div>`;
+  $("#rklist").innerHTML = top.map(r => (r[key] === R.buy + 1 ? `<div class="cut">여기부터 ${sw ? "보유만 가능 · 새로 사지는 않음" : "새로 사지 않음"}</div>` : "") + rkRow(r, r[key])).join("") + `<div class="btns"><button class="btn p" id="pkadd">선택 기록</button><button class="btn" id="rkmore">${rkAll ? "10등까지만" : "20등까지 보기"}</button></div><div class="cc" style="margin-top:6px">누르면 점수 구성·손절선·차트 · 후보는 숏노트로 이익이 늘어난 이유를 확인한 뒤 결정 · 규칙 계산 결과이며 매매 권고 아님</div>`;
 }
 $("#rkchips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) { rkTab = b.dataset.k; store.set("jps_rkt", rkTab); renderRank(); } });
-$("#rklist").addEventListener("click", e => { if (e.target.closest("#rkmore")) { rkAll = !rkAll; renderRank(); return; } const r = e.target.closest("[data-rk]"); if (r) rkWin(rkOf(r.dataset.rk)); });
+$("#rklist").addEventListener("click", e => { if (e.target.closest("#rkmore")) { rkAll = !rkAll; renderRank(); return; } if (e.target.closest("#pkadd")) { pickForm(rkTab === "lt" ? "l" : "s"); return; } const r = e.target.closest("[data-rk]"); if (r) rkWin(rkOf(r.dataset.rk)); });
+const dartA = (no, t) => no ? `<a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(no)}" target="_blank" rel="noopener">${t}</a>` : t;
 const rkBars = (P, N) => P.map((v, i) => `<div class="sbr" style="grid-template-columns:9.5em minmax(0,1fr) 3.4em"><span>${N[i]}</span><span class="tr"><i style="width:${v ?? 0}%"></i></span><b>${v == null ? "없음" : v + "점"}</b></div>`).join("");
 const rkLine = c => { const r = rkOf(c); if (!RKW) return ""; if (!r) return `<div class="huse"><b class="o">순위 없음</b>시총 1,000억·거래대금 10억 미만이거나 금융주, 또는 DART 실적 없음</div>`;
   return `<div class="huse" data-rkw="${c}" style="cursor:pointer"><b>스윙 ${r.sr ? r.sr + "등" : "–"}</b>${f(RKW.n_sw)}종목 중 · <b style="margin:0 4px 0 0">장투 ${r.lr ? r.lr + "등" : "–"}</b>${f(RKW.n_lt)}종목 중 · <span class="a">자세히</span></div>`; };
@@ -1960,7 +1969,7 @@ function rkWin(r) {
   openWin(`${r.n} · 스윙 ${r.sr ? r.sr + "등" : "–"} · 장투 ${r.lr ? r.lr + "등" : "–"}`, `<div class="huse" style="margin-top:12px">${esc(r.sec)} · 시총 ${mvTxt(r.mv)} · ${md(RKW.asof)} 종가 ${f(r.close)}</div>
     <div class="sec">— 스윙 점수 ${r1(r.s)} <small>${r.g}그룹</small></div>${rkBars(r.p, ["이익 증가액 ÷ 시총", "분기 이익 증가율", "6개월 수익률", "52주 고점 근접"])}
     <ul class="why"><li>${r.q} 영업이익 ${f(r.op[0])}억 → ${f(r.op[1])}억 원 · 전년 대비 ${oyT(r.oy, r.op[0] <= 0)} · 직전 분기는 ${oyT(r.oyp, r.tp)}</li>
-     <li>${r.g === 1 ? `증가율이 빨라졌고 공시 ${r.age}일째 → 1그룹(항상 2그룹보다 앞)` : r.age > R.age ? `공시 ${r.age}일째(60일 지남) → 2그룹` : r.oy == null || r.oy <= 0 ? "영업이익이 전년보다 줄었거나 적자 → 2그룹" : "증가율이 직전 분기보다 느려짐 → 2그룹"}</li>${r.hc ? '<li class="fail">지주회사: 자회사 이익은 다 합쳐지고 시총은 지주회사 것만 써서 점수가 부풀려질 수 있음</li>' : ""}</ul>
+     <li>${r.g === 1 ? `증가율이 빨라졌고 공시 ${r.age}일째 → 1그룹(항상 2그룹보다 앞)` : r.age > R.age ? `공시 ${r.age}일째(60일 지남) → 2그룹` : r.oy == null || r.oy <= 0 ? "영업이익이 전년보다 줄었거나 적자 → 2그룹" : "증가율이 직전 분기보다 느려짐 → 2그룹"}</li><li>${dartA(r.rno, `${r.q} 정기보고서`)} · 점수 반영 시작 ${md(r.av)}${r.pre ? ` · ${dartA(r.pre[2], r.pre[0] === "손익구조" ? "손익구조 변동 공시" : "잠정실적")} ${md(r.pre[1])}(전년 대비 ${oyT(r.pre[3])}) → 포함하면 스윙 ${r.srp || "–"}등, 매매 기준은 정기보고서 순위` : ""}</li>${r.hc ? '<li class="fail">지주회사: 자회사 이익은 다 합쳐지고 시총은 지주회사 것만 써서 점수가 부풀려질 수 있음</li>' : ""}</ul>
     <div class="sec">— 장투 점수 ${r1(r.ls)}</div>${rkBars(r.lp, ["주주환원 ÷ 시총", "변동 작은 정도"])}
     <ul class="why"><li>1년 배당+자사주 매입 = 시총의 ${r1(r.ret)}% · 60일 하루 변동 ${f(r.vol, 2)}%</li></ul>
     <div class="sec">— 이 가격에 산다면</div>
@@ -2026,11 +2035,77 @@ async function renderMine() {
 }
 async function renderRankLog() {
   let J = null; try { const r = await fetch("rank_log.json?t=" + Date.now(), {cache: "no-store"}); J = r.ok ? await r.json() : null; } catch (e) {}
-  const rows = ((J || {}).rows || []).slice().reverse(); if (!rows.length) { $("#rklog").innerHTML = `<div class="empty">아직 기록 없음</div>`; return; }
+  const rows = ((J || {}).rows || []).slice().reverse(), has = key => rows.filter(r => r[key]); if (!rows.length) { $("#rklog").innerHTML = `<div class="empty">아직 기록 없음</div>`; return; }
   const cell = v => v ? `<td class="n"><span class="${cl(v[0])}">${pc(v[0])}</span><div class="cc">KOSPI ${pc(v[1])}</div></td>` : `<td class="n s">대기</td>`;
   const avg = (key, k) => { const a = rows.map(r => (r[key + "_r"] || {})[k]).filter(v => v && v[1] != null); return a.length ? [mean(a.map(v => v[0])), mean(a.map(v => v[1]))] : null; };
-  const tb = (key, t) => `<tr><td colspan="4"><b class="a">${t}</b></td></tr><tr><td>평균</td>${["5", "10", "20"].map(k => cell(avg(key, k))).join("")}</tr>` + rows.slice(0, 26).map(r => `<tr><td>${md(r.d)}<div class="cc">${esc(r[key].slice(0, 2).map(x => x[1]).join(", "))} 외 ${r[key].length - 2}</div></td>${["5", "10", "20"].map(k => cell((r[key + "_r"] || {})[k])).join("")}</tr>`).join("");
-  $("#rklog").innerHTML = `<table><tr><th>주 마감</th><th class="n">5일</th><th class="n">10일</th><th class="n">20일</th></tr>${tb("sw", "스윙 10종목")}${tb("lt", "장투 10종목")}</table>`;
+  const tb = (key, t) => `<tr><td colspan="4"><b class="a">${t}</b></td></tr><tr><td>평균</td>${["5", "10", "20"].map(k => cell(avg(key, k))).join("")}</tr>` + has(key).slice(0, 26).map(r => `<tr><td>${md(r.d)}<div class="cc">${esc(r[key].slice(0, 2).map(x => x[1]).join(", "))} 외 ${r[key].length - 2}</div></td>${["5", "10", "20"].map(k => cell((r[key + "_r"] || {})[k])).join("")}</tr>`).join("");
+  $("#rklog").innerHTML = `<table><tr><th>주 마감</th><th class="n">5일</th><th class="n">10일</th><th class="n">20일</th></tr>${tb("sw", "스윙 10종목")}${tb("lt", "장투 10종목")}${has("pw").length ? tb("pw", "비교용: 잠정실적 포함 스윙 10종목") : ""}</table>`;
+}
+
+/* ---------- 선택 기록 (이 기기에만 저장: jps_pick) · 매수 전 기록만 집계 ---------- */
+const pkGet = () => store.get("jps_pick", []), pkNow = () => new Date(), PK_SD = 7.5;   // 1년(약 24묶음) 동안 무작위로 골라도 2.5% 확률로 넘는 차이(2021~2026년 시험)
+const pkIso = t => new Date(t.getTime() + 324e5).toISOString().slice(0, 10), pkOpen = d => new Date(d + "T09:00:00+09:00");
+function pkNext() { const t = pkNow(); for (let i = 0; i < 6; i++) { const d = pkIso(new Date(t.getTime() + i * 864e5)), w = new Date(d + "T00:00:00Z").getUTCDay(); if (w && w < 6 && pkOpen(d) > t && RKW && iso2k(d) > RKW.asof) return d; } return pkIso(t); }
+async function pickForm(role) {
+  await rkP; if (!RKW) return; let S = {}, R0 = role;
+  const held = new Set(((PFX && PFX.held) || []).filter(x => !x.us).map(x => x.c)), L = () => { const k = R0 === "l" ? "lr" : "sr"; return RKW.rows.filter(r => r[k] && r[k] <= RKW.rule.buy).sort((a, b) => a[k] - b[k]); };
+  const loss = r => R0 === "l" ? RKW.rule.stop_lt : Math.min(RKW.rule.atr_x * r.atr, RKW.rule.stop_sw), wt = () => R0 === "l" ? 30 : 20;
+  const chips = () => L().map(r => held.has(r.c) ? `<button class="chip" disabled style="opacity:.45">${esc(r.n)} · 보유 중</button>` : `<button class="chip${S[r.c] === 1 ? " on" : ""}" data-pk="${r.c}">${S[r.c] === 1 ? "선택 · " : S[r.c] === 2 ? "대체 · " : ""}${esc(r.n)}</button>`).join("");
+  const plan = () => { const a = L().filter(r => S[r.c] === 1); return a.length ? a.map(r => `${esc(r.n)} ${wt()}% · 손절까지 −${r1(loss(r))}% = 자산의 −${r1(wt() * loss(r) / 100)}%`).join("<br>") : "종목을 고르면 비중과 계획손실 계산"; };
+  const body = () => `<div class="form"><div class="chips" id="pkrole" style="margin-top:12px">${[["s", "스윙"], ["l", "장투"], ["x", "규칙 밖"]].map(([k, t]) => `<button class="chip${R0 === k ? " on" : ""}" data-r="${k}">${t}</button>`).join("")}</div>
+    ${R0 === "x" ? `<div class="huse"><b>언제 쓰나</b>순위에 없는 종목, 정해진 비중 초과, 물타기처럼 규칙을 벗어나 사고 싶었을 때 · 실제로 샀는지와 따로 기록</div><label>종목</label><input id="pkx" placeholder="종목명"><label class="ck"><input type="checkbox" id="pkdone">실제로 주문함</label>`
+      : `<div class="huse"><b>한 번 누르면 선택, 두 번이면 대체 후보</b>${md(RKW.asof)} 마감 순위 · 10등 안에서만</div><div class="chips" id="pkc" style="flex-wrap:wrap">${chips()}</div><div class="cc" id="pkplan" style="margin-top:6px">${plan()}</div>`}
+    <label>매수 예정일</label><input type="date" id="pkd" value="${pkNext()}">
+    <label>${R0 === "x" ? "왜 사고 싶었나" : "선택 근거 (다른 후보 대신 고른 이유)"}</label><textarea id="pkw" rows="3" placeholder="${R0 === "x" ? "" : "예: 3분기 수주가 매출로 바뀌는 시점, 시나리오 A와 연결"}"></textarea>
+    ${R0 === "x" ? "" : `<label>무효화 조건 (이게 나오면 근거가 틀린 것)</label><textarea id="pki" rows="2" placeholder="예: 4분기 수주잔고가 3분기보다 줄면"></textarea><label>확인할 숫자와 날짜 (선택)</label><input id="pkk" placeholder="예: 2월 중순 4분기 영업이익">`}
+    <div class="cc fail" id="pkerr"></div><div class="btns"><button class="btn p" id="pksave">저장</button></div><p class="cc">이 기기에만 저장 · 매수일 09:00 전에 저장한 것만 성과 집계 · 규칙 ${esc(RKW.ver || "")}</p></div>`;
+  const bind = () => {
+    $("#pkrole").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) { R0 = b.dataset.r; S = {}; $("#winbody").innerHTML = body(); bind(); } });
+    const c = $("#pkc"); if (c) c.addEventListener("click", e => { const b = e.target.closest("[data-pk]"); if (!b) return; S[b.dataset.pk] = ((S[b.dataset.pk] || 0) + 1) % 3; c.innerHTML = chips(); $("#pkplan").innerHTML = plan(); });
+    $("#pksave").addEventListener("click", () => {
+      const err = t => { $("#pkerr").textContent = t; }, d = $("#pkd").value, w = $("#pkw").value.trim(), A = R0 === "x" ? [] : L(), k = R0 === "l" ? "lr" : "sr", pick = A.filter(r => S[r.c] === 1);
+      if (!d) return err("매수 예정일을 넣어 주세요"); if (!w) return err("이유를 적어 주세요");
+      const z = {id: Date.now(), at: nowStr(), role: R0, asof: RKW.asof, ver: RKW.ver, d, pre: pkNow() < pkOpen(d), why: w};
+      if (R0 === "x") { z.x = $("#pkx").value.trim(); z.done = $("#pkdone").checked; if (!z.x) return err("종목을 적어 주세요"); }
+      else { if (!pick.length) return err("종목을 하나 이상 골라 주세요"); z.inv = $("#pki").value.trim(); if (!z.inv) return err("무효화 조건을 적어 주세요"); z.chk = $("#pkk").value.trim();
+        z.cand = A.filter(r => !held.has(r.c)).map(r => [r.c, r.n, r[k]]); z.ex = A.filter(r => held.has(r.c)).map(r => [r.c, r.n, "보유 중"]); z.pick = pick.map(r => [r.c, r.n, wt(), +(wt() * loss(r) / 100).toFixed(1)]); z.alt = A.filter(r => S[r.c] === 2).map(r => r.c); }
+      store.set("jps_pick", [...pkGet(), z]); closeWin(); renderPick();
+    });
+  };
+  openWin("선택 기록", body(), bind);
+}
+async function pkRet(c, d) {   // 매수일 시가 → 20거래일째 종가(매수일 포함) · 상한가 시가나 거래정지로 살 수 없던 종목은 제외
+  const P = await pxOf(c, false); if (!P) return null; const i = P.dates.findIndex(x => x >= iso2k(d)); if (i < 1) return {wait: 20};
+  if (!P.d[i][1] || !P.d[i][5] || P.d[i][1] >= 1.29 * P.d[i - 1][4]) return {no: 1}; const n = P.dates.length - i; return n < 20 ? {wait: 20 - n} : {v: pct(P.d[i + 19][4], P.d[i][1])};
+}
+async function pkCalc(z) {
+  const R = await Promise.all(z.cand.map(x => pkRet(x[0], z.d))), m = {}; z.cand.forEach((x, i) => m[x[0]] = R[i]);
+  const w = R.filter(x => x && x.wait != null); if (w.length) return {wait: Math.max(...w.map(x => x.wait))};
+  const a = R.filter(x => x && x.v != null).map(x => x.v), p = z.pick.map(x => m[x[0]]).filter(x => x && x.v != null).map(x => x.v); return a.length < 5 || !p.length ? {bad: 1} : {p: mean(p), a: mean(a), e: mean(p) - mean(a)};
+}
+async function renderPick() {
+  const A = pkGet(), box = $("#pkbox"), btn = `<div class="btns"><button class="btn p" id="pknew">선택 기록</button></div>`;
+  if (!A.length) { box.innerHTML = `<div class="empty">아직 기록 없음 · 매수 전에 고른 이유를 남기면 20거래일 뒤 후보 평균과 비교</div>${btn}`; return; }
+  const Q = await Promise.all(A.map(z => z.role === "x" ? null : pkCalc(z).catch(() => ({bad: 1})))), G = {};
+  A.forEach((z, i) => { if (z.role === "s" && z.pre && Q[i].e != null) (G[z.d] = G[z.d] || []).push(Q[i].e); });
+  const g = Object.values(G).map(v => mean(v)), n = g.length, nd = PK_SD * Math.sqrt(24 / Math.max(n, 1)), late = A.filter(z => z.role === "s" && !z.pre).length, xs = A.filter(z => z.role === "x");
+  box.innerHTML = `<div class="tiles"><div class="tile"><span>고른 종목 − 후보 평균</span><b class="${n ? cl(mean(g)) : ""}">${n ? pp(mean(g)) : "–"}</b><i>매수일 묶음 ${n}개</i></div><div class="tile"><span>우연을 넘으려면</span><b>${n ? "+" + nd.toFixed(1) + "%p" : "–"}</b><i>${n ? "이보다 커야 실력으로 봄" : "첫 결과는 20거래일 뒤"}</i></div></div>
+    <div class="cc" style="margin-top:6px">${late ? `매수 뒤에 적은 ${late}건은 집계에서 뺌 · ` : ""}규칙 밖 ${xs.length}건(실제 주문 ${xs.filter(z => z.done).length}건) · 기준은 2021~2026년 무작위 선택 시험에서 나온 추정치</div>${btn}` +
+    A.map((z, i) => [z, Q[i]]).reverse().slice(0, 60).map(([z, q]) => `<div class="trow2" data-pkid="${z.id}"><div class="t"><b>${z.role === "x" ? esc(z.x) : z.pick.map(x => esc(x[1])).join(", ")}</b><span class="cc">${{s: "스윙", l: "장투", x: "규칙 밖"}[z.role]} · ${md(iso2k(z.d))}</span><span class="r">${!q ? (z.done ? "주문함" : "참음") : q.e != null ? `<span class="${cl(q.e)}">${pp(q.e)}</span>` : q.bad ? "자료 부족" : `<span class="s">${q.wait}거래일 남음</span>`}</span></div><div class="cc">${esc(z.why.slice(0, 70))}${z.pre || z.role === "x" ? "" : " · 사후 기록"}</div></div>`).join("");
+}
+$("#pkbox").addEventListener("click", e => {
+  if (e.target.closest("#pknew")) return pickForm("s"); const b = e.target.closest("[data-pkid]"); if (!b) return; const z = pkGet().find(x => String(x.id) === b.dataset.pkid); if (!z) return;
+  const li = (t, v) => v ? `<div class="pl"><span class="s">${t}</span><b style="font-size:13px;font-weight:600">${v}</b></div>` : "";
+  openWin("선택 기록", `<div class="plist" style="margin-top:12px">${li("구분", {s: "스윙", l: "장투", x: "규칙 밖"}[z.role])}${li("기록 시각", z.at)}${li("매수 예정일", z.d)}${li("순위 기준일", md(z.asof))}${z.role === "x" ? li("종목", esc(z.x)) + li("실제 주문", z.done ? "함" : "안 함") : li("선택", z.pick.map(x => `${esc(x[1])} ${x[2]}% · 계획손실 자산의 −${x[3]}%`).join("<br>")) + li("대체 후보", z.alt.map(c => esc((z.cand.find(x => x[0] === c) || [])[1] || c)).join(", ")) + li("살 수 있던 후보", z.cand.map(x => `${x[2]} ${esc(x[1])}`).join(", ")) + li("제외", z.ex.map(x => `${esc(x[1])}(${x[2]})`).join(", "))}${li("이유", esc(z.why))}${li("무효화 조건", esc(z.inv || ""))}${li("확인할 숫자", esc(z.chk || ""))}${li("규칙", esc(z.ver || ""))}</div><div class="btns"><button class="btn" id="pkdel">삭제</button></div>`, () => {
+    let sure = false; $("#pkdel").addEventListener("click", () => { if (!sure) { sure = true; $("#pkdel").textContent = "한 번 더 누르면 삭제"; return; } store.set("jps_pick", pkGet().filter(x => x.id !== z.id)); closeWin(); renderPick(); });
+  });
+});
+async function renderPaper() {
+  let J = null; try { const r = await fetch("paper.json?t=" + Date.now(), {cache: "no-store"}); J = r.ok ? await r.json() : null; } catch (e) {}
+  const box = $("#ppbox"); if (!J || !J.d.length) { box.innerHTML = `<div class="empty">2027년 첫 거래일부터 시작 · 12월 마지막 주 확정 순위로 첫 매수</div>`; return; }
+  const l = v => v[v.length - 1], h = v => [100, ...v.map(x => 100 + x)], S = [{n: "무작위 중앙", c: "#d4b483", v: h(J.p["50"])}, {n: "순위 우선", c: "#a8c9a0", v: h(J.b)}, {n: "KOSPI", c: "#7d8aa0", v: h(J.k), dash: "4 3"}];
+  box.innerHTML = `<div class="scroll"><table><tr><th>${md(l(J.d))}까지</th><th class="n">수익률</th></tr><tr><td>무작위 500개 중앙</td><td class="n ${cl(l(J.p["50"]))}">${pc(l(J.p["50"]))}</td></tr><tr><td>무작위 5~95% 범위</td><td class="n">${pc(l(J.p["5"]))} ~ ${pc(l(J.p["95"]))}</td></tr><tr><td>순위 우선</td><td class="n ${cl(l(J.b))}">${pc(l(J.b))}</td></tr><tr><td>KOSPI</td><td class="n ${cl(l(J.k))}">${pc(l(J.k))}</td></tr></table></div><div class="lc2" id="ppc"><svg></svg><div class="tip hidden"></div></div>`;
+  lineChart($("#ppc"), [J.d[0], ...J.d], S);
 }
 
 
@@ -2212,7 +2287,7 @@ async function initWatch() {
 fetch("data.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
   D = j; const g = (D.meta.generated || "").slice(5, 16).replace("T", " ").replace("-", "/");
   $("#hmeta").innerHTML = `기준 ${md(D.meta.asof)}<br>갱신 ${esc(g)}`;
-  renderScr(); renderTop(); renderPf(); renderLog(); renderRank(); renderRankLog(); initWatch(); renderTrd(); loadGW().then(() => renderScr());
+  renderScr(); renderTop(); renderPf(); renderLog(); renderRank(); renderRankLog(); renderPick(); renderPaper(); initWatch(); renderTrd(); loadGW().then(() => renderScr());
   if (nhOn()) nhSync().catch(() => {});
 }).catch(e => { $("#clist").innerHTML = `<div class="empty">데이터를 불러오지 못함 (${esc(e.message)})</div>`; $("#hmeta").textContent = "오류"; });
 }

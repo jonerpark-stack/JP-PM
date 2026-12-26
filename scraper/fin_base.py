@@ -1,6 +1,6 @@
 """DART 정기보고서에서 순위 계산에 쓰는 숫자만 뽑아 data/fin_base.json 으로 저장 (주 1회, .github/workflows/fin.yml)
 원자료: eddmpython/dartlab-data (CC BY 4.0, DART OpenAPI 재무제표 원문) · 단위 억 원
-저장: {종목: {"q": [분기 t = 연*4+분기-1 …], "op": [분기 영업이익 …], "av": 마지막 분기 접수일, "ni","cfo","div","bb": 최근 1년}}
+저장: {종목: {"q": [분기 t = 연*4+분기-1 …], "op": [분기 영업이익 …], "av": 마지막 분기 접수일(점수에 쓰기 시작하는 날), "rno": 접수번호, "cfs": 연결이면 1, "ni","cfo","div","bb": 최근 1년}}
 사용: python scraper/fin_base.py <parquet 폴더>   폴더를 안 주면 데이터셋을 직접 받음"""
 import glob, json, os, re, sys, warnings
 import numpy as np, pandas as pd
@@ -46,7 +46,7 @@ def build(Z):
     L = pd.concat(out); c = L[(L.k == "ta") & (L.fs_div == "CFS")][["code", "y", "q"]].drop_duplicates(); c["cfs"] = 1
     L = L.merge(c, how="left"); L = L[(L.fs_div == "CFS") == (L.cfs == 1)]                       # 연결 우선
     L["cum"] = np.where(L.q == 4, L.thstrm_amount, np.where(L.k.isin(["op", "nip", "ni"]), L.thstrm_add_amount.where(L.thstrm_add_amount.notna(), L.thstrm_amount.where(L.q == 1)), L.thstrm_amount))
-    W = L.pivot_table(index=["code", "y", "q"], columns="k", values="cum", aggfunc="first"); W["rc"] = pd.to_datetime(L.groupby(["code", "y", "q"]).rcept_no.max().astype(str).str[:8], errors="coerce"); W = W.reset_index()
+    W = L.pivot_table(index=["code", "y", "q"], columns="k", values="cum", aggfunc="first"); W["rc"] = pd.to_datetime(L.groupby(["code", "y", "q"]).rcept_no.max().astype(str).str[:8], errors="coerce"); W["rno"] = L.groupby(["code", "y", "q"]).rcept_no.max().astype(str); W["cfs"] = L.groupby(["code", "y", "q"]).cfs.max().fillna(0); W = W.reset_index()
     for k in KEY:
         if k not in W: W[k] = np.nan
     W = W[W.ta.notna()].copy(); W["ni"] = W.nip.where(W.nip.notna(), W.ni); W["t"] = W.y * 4 + W.q - 1; S = W.set_index(["code", "y", "q"])
@@ -60,7 +60,7 @@ def build(Z):
     W = W[(late > -60) | late.isna()].sort_values(["code", "t"]); r1 = lambda v: None if v is None or not np.isfinite(v) else round(v / 1e8, 1); R = {}
     for c, g in W.groupby("code"):
         g = g.tail(10); z = g.iloc[-1]
-        R[c] = {"q": [int(x) for x in g.t], "op": [r1(x) for x in g.op_q], "av": z.av.strftime("%Y%m%d"), **{k: r1(z[k + "_t"]) for k in ("ni", "cfo", "div", "bb")}}
+        R[c] = {"q": [int(x) for x in g.t], "op": [r1(x) for x in g.op_q], "av": z.av.strftime("%Y%m%d"), "rno": z.rno, "cfs": int(z.cfs), **{k: r1(z[k + "_t"]) for k in ("ni", "cfo", "div", "bb")}}
     return R
 
 if __name__ == "__main__":

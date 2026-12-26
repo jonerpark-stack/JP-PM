@@ -1,6 +1,6 @@
 """잠정실적·손익구조 변동 공시의 영업이익과 최초 공개일(접수일)·접수번호를 data/prelim.json 으로 저장 (주 1회, fin.yml)
 원자료: eddmpython/dartlab-data 의 dart/allFilings (CC BY 4.0, DART 공시 원문) 최근 110일
-저장: {종목: {분기 t: [접수일, 접수번호, "P" 잠정실적 | "S" 손익구조 변동, 영업이익(억 원, S는 연간), 전년 값]}} · 정정공시는 최초 공개일을 바꾸지 않으므로 제외
+저장: {종목: {분기 t: [접수일, 접수번호, "P" 잠정실적 | "S" 손익구조 변동, 영업이익(억 원, S는 연간), 전년 값, (P만) 지배주주순이익, 전년 값, 1이면 지배주주 몫·0이면 전체 순이익]}} · 정정공시는 최초 공개일을 바꾸지 않으므로 제외
 수집일(at)과 공개일은 따로 저장. 공개일이 확인되지 않은 실적에는 날짜를 만들지 않음
 최근 며칠치 잠정실적은 rank.py가 my-market docs/dart.json(DART API, 10분마다)에서 fresh()로 더 받음
 사용: python scraper/prelim.py [이미 추린 parquet(rows 열 포함)]"""
@@ -47,12 +47,16 @@ def parse(nm, T):
         for x in T:
             if "영업이익" in x[0] and len(x) >= 3: cur, yo = val(x[1]), val(x[2]); break
     else:
-        k = "P"; cons = "연결" in n
+        k = "P"; cons = "연결" in n; N = {}
         for i, x in enumerate(T):
             if "구분" in x[0].replace(" ", "") and i + 1 < len(T) and not lab: lab = " ".join(x[1:] + T[i + 1]).replace(" ", "")
-            if "영업이익" in x[0] and len(x) >= 5:
-                y = x[2 if "당해" in x[1] or "당기" in x[1] else 1:]; cur = val(y[0]); yo = val(y[4]) if len(y) >= 7 else val(y[3]) if len(y) >= 5 else None; break
-    f = lambda v: None if v is None or u is None else round(v * u / 1e8, 2); return k, f(cur), f(yo), cons, lab
+            if "영업이익" in x[0] and len(x) >= 5 and cur is None:
+                y = x[2 if "당해" in x[1] or "당기" in x[1] else 1:]; cur = val(y[0]); yo = val(y[4]) if len(y) >= 7 else val(y[3]) if len(y) >= 5 else None
+            for key, pat in (("own", "지배"), ("all", "순이익")):
+                if pat in x[0].replace(" ", "") and "순이익" in x[0].replace(" ", "") and len(x) >= 5 and key not in N and (key == "own" or "지배" not in x[0]):
+                    y = x[2 if "당해" in x[1] or "당기" in x[1] else 1:]; N[key] = (val(y[0]), val(y[4]) if len(y) >= 7 else val(y[3]) if len(y) >= 5 else None)
+    f = lambda v: None if v is None or u is None else round(v * u / 1e8, 2); np_ = [] if k == "S" else next(([f(v[0]), f(v[1]), int(q == "own")] for q in ("own", "all") for v in [N.get(q)] if v and None not in v), [])
+    return k, f(cur), f(yo), cons, lab, np_
 
 def fresh(items):
     """my-market docs/dart.json의 잠정실적 공시 → build()에 넣을 목록"""
@@ -63,7 +67,7 @@ def build(L, base):
     for code, d, rno, nm, T in sorted(L, key=lambda x: x[2]):
         code = str(code).zfill(6); b = base.get(code)
         if not b: continue
-        k, cur, yo, cons, lab = parse(nm, T)
+        k, cur, yo, cons, lab, np_ = parse(nm, T)
         if cur is None: cnt["표 없음"] += 1; continue
         if b.get("cfs") and not cons: cnt["기준 다름"] += 1; continue       # 연결 회사의 별도 잠정은 쓰지 않음
         D = dt.date(int(d[:4]), int(d[4:6]), int(d[6:8])); t = D.year * 4 + (D.month - 1) // 3 - 1 if k == "P" else (D.year - 1) * 4 + 3
@@ -73,7 +77,7 @@ def build(L, base):
         near = yo is not None and f1 is not None and abs(yo - f1) <= max(.15 * abs(f1), 1.5); month = bool(re.search(r"\d월", lab)) and not re.search(r"분기|~|∼|[1-4]Q", lab)
         lq = k == "S" or bool(re.search(r"분기|[1-4]Q", lab)); ratio = yo is not None and f1 is not None and .5 <= abs(yo) / max(abs(f1), .1) <= 2
         if month or not (near or f1 is None or (lq and ratio)): cnt["분기 확인 안 됨"] += 1; continue
-        out.setdefault(code, {}).setdefault(str(t), [d, rno, k, cur, yo])      # 접수번호 순서라 가장 먼저 나온 것만 남음
+        out.setdefault(code, {}).setdefault(str(t), [d, rno, k, cur, yo] + np_)      # 접수번호 순서라 가장 먼저 나온 것만 남음
     return out, cnt
 
 if __name__ == "__main__":

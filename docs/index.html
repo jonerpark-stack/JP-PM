@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JP PM</title>
 <meta name="claude:search" content="개인 포트폴리오 관리 대시보드. 보유 비중 도넛과 표, 업종·종목 집중도와 손절 시 손실·베타·VaR를 보여주는 Risk Dashboard, 손절가 기준 Position Sizing 계산기, 종목별 내 매매 계획, 수기 매매 기록으로 승률·손익비·기대값·벤치마크 대비 성과를 내는 매매성과 탭, 국내 주식 1~2주 스윙 스크리너, 관심 종목 등급 변화 추적. 실적 관문, 주봉 RSI, 거래대금으로 후보를 거르고 진입가·손절가·목표가·손익비로 S/A/B 등급을 매기며, 보유종목은 일봉·주봉 캔들과 지지·저항 기준 매도 가격을 보여준다. 남색 바탕에 샴페인 골드로 강조한 차분한 모바일 화면.">
-<meta name="build" content="20261226-1650">
+<meta name="build" content="20261226-1930">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP PM">
@@ -339,6 +339,7 @@ details.fd>summary::-webkit-details-marker{display:none}
     <tr><td>날짜 세기</td><td>산 날 = 0일째 · 장중에 손절선에 닿으면 매도(시가가 더 낮으면 시가) · 최소 보유 기간보다 손절이 먼저</td><td>같음</td></tr>
     <tr><td>강한 베팅</td><td>한 번에 1종목, 자산의 25%까지 · 1그룹이면서 분기 영업이익 +30% 이상 + 일봉 RSI 30 아래 · 손절 −10%, 10거래일째 매도 · <span class="a">없앨지 검토 중</span>(시험에서 수익을 늘리지 못함)</td><td>없음</td></tr>
     <tr><td>안 하는 것</td><td>물타기, 불타기, 익절선, RSI·골든크로스 매수</td><td>물타기, 익절선</td></tr>
+    <tr><td>거르기</td><td>10등 안에서 최근 분기 지배주주순이익이 플러스이고 전년보다 늘어난 종목을 먼저 고름 · 시험에서 연 29.8% → 32.1%, 차이는 확실하지 않음 · 순위 자체는 안 바뀜</td><td>없음</td></tr>
     <tr><td>수급</td><td>점수에는 안 넣음 · 10등 안에서 고를 때 20일 외국인·기관 동반 순매도면 뒤로</td><td>참고만</td></tr>
   </tbody></table></div>
   <div class="huse"><b class="o">한계</b>2020-08~2026-12 자료로 만들고 같은 자료로 시험한 규칙 · 시험 결과 연 약 30%(KOSPI 약 13%), 최대 낙폭 −40%, 많이 번 5종목을 빼면 약 20% · 앞으로도 그렇다는 뜻은 아님</div>
@@ -1940,7 +1941,7 @@ const outBoth = r => !!(r.f20 && r.f20[0] < 0 && r.f20[1] < 0);
 const oyT = (v, turn) => v == null ? "적자" : turn ? "흑자 전환" : v >= 300 ? "+300% 이상" : pc(v, 0);
 const flT = r => r.f20 ? `20일 외국인 <span class="${cl(r.f20[0])}">${eok(r.f20[0])}</span> · 기관 <span class="${cl(r.f20[1])}">${eok(r.f20[1])}</span>` : "20일 수급 미확보";
 const rkMv = r => { const p = RKW.prev && RKW.prev.r[r.c], k = rkTab === "sw" ? 0 : 1, now = k ? r.lr : r.sr; if (!RKW.prev) return ""; const o = p && p[k]; return o == null ? '<span class="a">신규</span>' : o === now ? "지난주와 같음" : `지난주 ${o}등`; };
-const rkTags = r => [r.hc && rkTab === "sw" ? '<span class="tag w">지주회사 · 점수 부풀림 주의</span>' : "", outBoth(r) ? '<span class="tag w">외국인·기관 동반 순매도</span>' : "", rkTab === "sw" && r.g === 2 ? '<span class="tag">2그룹</span>' : "", r.src !== "정기" && rkTab === "sw" ? `<span class="tag">${r.src === "잠정" ? "잠정실적" : "손익구조 공시"} ${md(r.av)}</span>` : ""].join("");
+const rkTags = r => [rkTab !== "sw" ? "" : r.ok == null ? '<span class="tag">주주 몫 이익 자료 없음</span>' : r.ok ? '<span class="tag" style="color:#a8c9a0;border-color:#a8c9a066">주주 몫 이익 통과</span>' : '<span class="tag w">주주 몫 이익 탈락</span>', outBoth(r) ? '<span class="tag w">외국인·기관 동반 순매도</span>' : "", rkTab === "sw" && r.g === 2 ? '<span class="tag">2그룹</span>' : "", r.src !== "정기" && rkTab === "sw" ? `<span class="tag">${r.src === "잠정" ? "잠정실적" : "손익구조 공시"} ${md(r.av)}</span>` : ""].join("");
 function rkRow(r, no) {
   const sw = rkTab === "sw";
   return `<div class="rk${no > RKW.rule.buy ? " lo" : ""}" data-rk="${r.c}"><span class="no">${no}</span><div><div class="cn">${esc(r.n)}</div><div class="cc">${esc(r.sec)} · ${mvTxt(r.mv)} · ${rkMv(r)}</div></div><div class="cp">${r1(sw ? r.s : r.ls)}점<small class="s">${f(r.close)}</small></div>
@@ -1952,7 +1953,7 @@ async function renderRank() {
   const sw = rkTab === "sw", R = RKW.rule, key = sw ? "sr" : "lr", n = sw ? RKW.n_sw : RKW.n_lt;
   $("#rkasof").textContent = `${md(RKW.asof)} 마감 기준 · 매주 갱신`;
   $("#rkchips").innerHTML = [["sw", "스윙"], ["lt", "장투"]].map(([v, t]) => `<button class="chip${rkTab === v ? " on" : ""}" data-k="${v}">${t}</button>`).join("");
-  $("#rkhow").innerHTML = sw ? `<b>어떻게 쓰나</b>10등 안에서 골라 다음 거래일 시가에 매수 · 산 지 2주 뒤부터 20등 밖으로 밀리면 교체 · 대상 ${f(n)}종목` : `<b>어떻게 쓰나</b>10등 안에서 골라 매수 · 산 지 60거래일 뒤부터 상위 15%(${RKW.keep_lt}등) 밖이면 교체 · 대상 ${f(n)}종목`;
+  $("#rkhow").innerHTML = sw ? `<b>어떻게 쓰나</b>10등 안에서 '주주 몫 이익 통과' 종목을 먼저 비교해 다음 거래일 시가에 매수 · 산 지 2주 뒤부터 20등 밖으로 밀리면 교체 · 대상 ${f(n)}종목` : `<b>어떻게 쓰나</b>10등 안에서 골라 매수 · 산 지 60거래일 뒤부터 상위 15%(${RKW.keep_lt}등) 밖이면 교체 · 대상 ${f(n)}종목`;
   const L = RKW.rows.filter(r => r[key]).sort((a, b) => a[key] - b[key]), top = L.slice(0, rkAll ? 20 : 10);
   $("#rklist").innerHTML = top.map(r => (r[key] === R.buy + 1 ? `<div class="cut">여기부터 ${sw ? "보유만 가능 · 새로 사지는 않음" : "새로 사지 않음"}</div>` : "") + rkRow(r, r[key])).join("") + `<div class="btns"><button class="btn p" id="pkadd">선택 기록</button><button class="btn" id="rkmore">${rkAll ? "10등까지만" : "20등까지 보기"}</button></div><div class="cc" style="margin-top:6px">누르면 점수 구성·손절선·차트 · 후보는 숏노트로 이익이 늘어난 이유를 확인한 뒤 결정 · 규칙 계산 결과이며 매매 권고 아님</div>`;
 }
@@ -1969,7 +1970,7 @@ function rkWin(r) {
   openWin(`${r.n} · 스윙 ${r.sr ? r.sr + "등" : "–"} · 장투 ${r.lr ? r.lr + "등" : "–"}`, `<div class="huse" style="margin-top:12px">${esc(r.sec)} · 시총 ${mvTxt(r.mv)} · ${md(RKW.asof)} 종가 ${f(r.close)}</div>
     <div class="sec">— 스윙 점수 ${r1(r.s)} <small>${r.g}그룹</small></div>${rkBars(r.p, ["이익 증가액 ÷ 시총", "분기 이익 증가율", "6개월 수익률", "52주 고점 근접"])}
     <ul class="why"><li>${r.q} 영업이익 ${f(r.op[0])}억 → ${f(r.op[1])}억 원 · 전년 대비 ${oyT(r.oy, r.op[0] <= 0)} · 직전 분기는 ${oyT(r.oyp, r.tp)}</li>
-     <li>${r.g === 1 ? `증가율이 빨라졌고 공시 ${r.age}일째 → 1그룹(항상 2그룹보다 앞)` : r.age > R.age ? `공시 ${r.age}일째(60일 지남) → 2그룹` : r.oy == null || r.oy <= 0 ? "영업이익이 전년보다 줄었거나 적자 → 2그룹" : "증가율이 직전 분기보다 느려짐 → 2그룹"}</li><li>${dartA(r.rno, `${r.q} ${{정기: "정기보고서", 잠정: "잠정실적", 손익구조: "손익구조 변동 공시"}[r.src]}`)} · 점수 반영 시작 ${md(r.av)}${r.src !== "정기" ? ` · 정기보고서만 쓰면 스윙 ${r.srr || "–"}등 · 정기보고서가 나오면 확정치로 바뀌고 60일을 다시 셈` : ""}</li>${r.hc ? '<li class="fail">지주회사: 자회사 이익은 다 합쳐지고 시총은 지주회사 것만 써서 점수가 부풀려질 수 있음</li>' : ""}</ul>
+     <li>${r.g === 1 ? `증가율이 빨라졌고 공시 ${r.age}일째 → 1그룹(항상 2그룹보다 앞)` : r.age > R.age ? `공시 ${r.age}일째(60일 지남) → 2그룹` : r.oy == null || r.oy <= 0 ? "영업이익이 전년보다 줄었거나 적자 → 2그룹" : "증가율이 직전 분기보다 느려짐 → 2그룹"}</li><li>${dartA(r.rno, `${r.q} ${{정기: "정기보고서", 잠정: "잠정실적", 손익구조: "손익구조 변동 공시"}[r.src]}`)} · 점수 반영 시작 ${md(r.av)}${r.src !== "정기" ? ` · 정기보고서만 쓰면 스윙 ${r.srr || "–"}등 · 정기보고서가 나오면 확정치로 바뀌고 60일을 다시 셈` : ""}</li>${r.np ? `<li${r.ok ? "" : ' class="fail"'}>${r.np[2] ? "지배주주순이익(이 회사 주주 몫)" : "순이익(지배주주 몫은 공시에 없음)"} ${f(r.np[1])}억 → ${f(r.np[0])}억 원 → ${r.ok ? "통과" : "탈락(플러스이면서 전년보다 늘어야 통과)"}</li>` : "<li>지배주주순이익 자료 없음 · 숏노트에서 직접 확인</li>"}</ul>
     <div class="sec">— 장투 점수 ${r1(r.ls)}</div>${rkBars(r.lp, ["주주환원 ÷ 시총", "변동 작은 정도"])}
     <ul class="why"><li>1년 배당+자사주 매입 = 시총의 ${r1(r.ret)}% · 60일 하루 변동 ${f(r.vol, 2)}%</li></ul>
     <div class="sec">— 이 가격에 산다면</div>
@@ -2050,7 +2051,7 @@ async function pickForm(role) {
   await rkP; if (!RKW) return; let S = {}, R0 = role;
   const held = new Set(((PFX && PFX.held) || []).filter(x => !x.us).map(x => x.c)), L = () => { const k = R0 === "l" ? "lr" : "sr"; return RKW.rows.filter(r => r[k] && r[k] <= RKW.rule.buy).sort((a, b) => a[k] - b[k]); };
   const loss = r => R0 === "l" ? RKW.rule.stop_lt : Math.min(RKW.rule.atr_x * r.atr, RKW.rule.stop_sw), wt = () => R0 === "l" ? 30 : 20;
-  const chips = () => L().map(r => held.has(r.c) ? `<button class="chip" disabled style="opacity:.45">${esc(r.n)} · 보유 중</button>` : `<button class="chip${S[r.c] === 1 ? " on" : ""}" data-pk="${r.c}">${S[r.c] === 1 ? "선택 · " : S[r.c] === 2 ? "대체 · " : ""}${esc(r.n)}</button>`).join("");
+  const chips = () => L().map(r => held.has(r.c) ? `<button class="chip" disabled style="opacity:.45">${esc(r.n)} · 보유 중</button>` : `<button class="chip${S[r.c] === 1 ? " on" : ""}" data-pk="${r.c}">${S[r.c] === 1 ? "선택 · " : S[r.c] === 2 ? "대체 · " : ""}${esc(r.n)}${R0 === "s" && r.ok === 0 ? " (탈락)" : ""}</button>`).join("");
   const plan = () => { const a = L().filter(r => S[r.c] === 1); return a.length ? a.map(r => `${esc(r.n)} ${wt()}% · 손절까지 −${r1(loss(r))}% = 자산의 −${r1(wt() * loss(r) / 100)}%`).join("<br>") : "종목을 고르면 비중과 계획손실 계산"; };
   const body = () => `<div class="form"><div class="chips" id="pkrole" style="margin-top:12px">${[["s", "스윙"], ["l", "장투"], ["x", "규칙 밖"]].map(([k, t]) => `<button class="chip${R0 === k ? " on" : ""}" data-r="${k}">${t}</button>`).join("")}</div>
     ${R0 === "x" ? `<div class="huse"><b>언제 쓰나</b>순위에 없는 종목, 정해진 비중 초과, 물타기처럼 규칙을 벗어나 사고 싶었을 때 · 실제로 샀는지와 따로 기록</div><label>종목</label><input id="pkx" placeholder="종목명"><label class="ck"><input type="checkbox" id="pkdone">실제로 주문함</label>`

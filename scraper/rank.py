@@ -11,7 +11,7 @@ import datetime as dt, gzip, json, os, sys
 MM = sys.argv[1]; ARG = sys.argv[2] if len(sys.argv) > 2 else None
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); DOCS = os.path.join(ROOT, "docs")
 KST = dt.timezone(dt.timedelta(hours=9)); NOW = dt.datetime.now(KST)
-VER = "2026-12-26c"   # 규칙·계산 방식이 바뀌면 올림
+VER = "2026-12-26d"   # 규칙·계산 방식이 바뀌면 올림
 RULE = {"mv": 1000, "tv": 10, "age": 60, "buy": 10, "keep_sw": 20, "keep_lt": 0.15, "hold_sw": 10, "hold_lt": 60, "atr_x": 6, "stop_sw": 30, "stop_lt": 20}
 FIN = {"은행", "증권", "생명보험", "손해보험", "카드", "기타금융", "창업투자"}
 def J(p, d=None):
@@ -44,24 +44,24 @@ def yoy(a, b):
     if b > 0: return max(-3.0, min(3.0, a / b - 1))
     return 2.0 if a > 0 else None                          # 흑자 전환은 +200%로 봄
 
-def growth(op, last, av, src, rno, b):
+def growth(op, last, av, src, rno, b, np_=None):
     y, m = int(ASOF[:4]), int(ASOF[4:6])
     if last < y * 4 + (m - 1) // 3 - 3: return None           # 1년 넘게 새 실적이 없으면 제외
     g = lambda k: op.get(last - k)
     t4 = lambda k: None if any(g(i) is None for i in range(k, k + 4)) else sum(g(i) for i in range(k, k + 4))
     a, p = t4(0), t4(4)
     return {"t": last, "av": av, "src": src, "rno": rno, "opq": g(0), "opq1": g(4), "oy": yoy(g(0), g(4)), "oyp": yoy(g(1), g(5)), "tp": (g(5) or 0) <= 0 < (g(1) or 0), "dop": None if a is None or p is None else a - p,
-            "ni": b["ni"], "cfo": b["cfo"], "ret": (b["div"] or 0) + (b["bb"] or 0)}
+            "np": np_ if np_ and None not in np_ else None, "ni": b["ni"], "cfo": b["cfo"], "ret": (b["div"] or 0) + (b["bb"] or 0)}
 def fund(code):
     """(정기보고서만, 잠정 포함 = 본 순위). 잠정은 DART 접수일이 확인된 것만 쓰고, 정기보고서가 나오면 그 접수일부터 다시 셈.
     2020~2026년 시험: 정기만 연 25.8%, 잠정 포함 29.6%(차이 미확정), 최초 공개일부터 60일을 한 번만 세면 20.3%"""
     b = base.get(code)
     if not b or (ARG and b["av"] > ARG): return None, None
-    op = dict(zip(b["q"], b["op"])); last = b["q"][-1]; reg = growth(op, last, b["av"], "정기", b.get("rno"), b); x = PRE.get(code, {}).get(str(last + 1))
+    op = dict(zip(b["q"], b["op"])); last = b["q"][-1]; reg = growth(op, last, b["av"], "정기", b.get("rno"), b, b.get("np")); x = PRE.get(code, {}).get(str(last + 1))
     if x and x[0] <= ASOF:
         v = x[3]
         if x[2] == "S": q3 = [op.get(last - i) for i in range(3)]; v = None if None in q3 else x[3] - sum(q3)   # 연간 - 1~3분기
-        if v is not None: return reg, growth({**op, last + 1: v}, last + 1, x[0], "잠정" if x[2] == "P" else "손익구조", x[1], b)
+        if v is not None: return reg, growth({**op, last + 1: v}, last + 1, x[0], "잠정" if x[2] == "P" else "손익구조", x[1], b, x[5:8])
     return reg, reg
 
 def rank(xs):
@@ -99,7 +99,7 @@ for y in kr["stocks"]:
     fl = FLOW.get(c) or []; f20 = [round(sum((x[k] or 0) * cl[-1] for x in fl[-20:]) / 1e8) for k in (1, 2)] if len(fl) >= 15 else None
     R.append({"c": c, "n": n, "sec": sec, "close": cl[-1], "mv": round(mv), "tv": round(tv, 1), "atr": round(sum(tr) / len(tr) / cl[-1] * 100, 2), "age": age, "q": f"{f['t'] // 4}.{f['t'] % 4 + 1}Q", "src": f["src"], "av": f["av"], "rno": f["rno"], "fr": fr,
               "opq": f["opq"], "opq1": f["opq1"], "oy": f["oy"], "oyp": f["oyp"], "tp": f["tp"], "dop": None if f["dop"] is None else f["dop"] / mv, "m6": m6, "hi": cl[-1] / max(hh + wk) if len(hh) >= 120 else None, "vol": vol,
-              "sy": f["ret"] / mv if (f["ni"] or 0) > 0 and (f["cfo"] or 0) > 0 else None, "ret": f["ret"] / mv, "f20": f20, "hc": any(k in n for k in ("홀딩스", "지주"))})
+              "sy": f["ret"] / mv if (f["ni"] or 0) > 0 and (f["cfo"] or 0) > 0 else None, "ret": f["ret"] / mv, "f20": f20, "np": f["np"]})
 
 def swing(X, get, sk, gk):
     """X 안에서 백분위 → 점수·그룹 → 순위 순 목록. get(x) = 실적 값(dop은 시총으로 나눈 값)"""
@@ -119,7 +119,7 @@ for i, x in enumerate(lt): x["lr"] = i + 1
 p1 = lambda v, k=1: None if v is None else round(v * 100, k)
 rows = [{"c": x["c"], "n": x["n"], "sec": x["sec"], "close": x["close"], "mv": x["mv"], "sr": x.get("sr"), "lr": x.get("lr"), "g": x["g"], "s": p1(x["s"]), "p": [None if x["r_" + k] is None else round(x["r_" + k] * 100) for k in ("dop", "oy", "m6", "hi")],
          "ls": p1(x["ls"]), "lp": [round(x["r_sy"] * 100), None if x["r_vol"] is None else round(x["r_vol"] * 100)], "oy": p1(x["oy"], 0), "oyp": p1(x["oyp"], 0), "tp": x["tp"], "op": [x["opq1"], x["opq"]], "q": x["q"], "age": x["age"], "src": x["src"], "av": x["av"], "rno": x["rno"], "srr": x.get("srr"), "gr": x["gr"],
-         "m6": p1(x["m6"], 0), "hi": p1(x["hi"], 0), "ret": p1(x["ret"]), "vol": p1(x["vol"], 2), "atr": x["atr"], "f20": x["f20"], "hc": x["hc"]} for x in sorted(R, key=lambda x: (x.get("sr") or 9999, x.get("lr") or 9999))]
+         "m6": p1(x["m6"], 0), "hi": p1(x["hi"], 0), "ret": p1(x["ret"]), "vol": p1(x["vol"], 2), "atr": x["atr"], "f20": x["f20"], "np": x["np"], "ok": None if not x["np"] else int(x["np"][0] > 0 and x["np"][0] > x["np"][1])} for x in sorted(R, key=lambda x: (x.get("sr") or 9999, x.get("lr") or 9999))]
 out = {"asof": ASOF, "at": NOW.isoformat(timespec="minutes"), "ver": VER, "fin_at": FB.get("at"), "pre_at": PJ.get("at"), "pre_upto": PJ.get("upto"), "dart_at": DJ.get("generated"), "rule": RULE, "n_sw": len(sw), "n_lt": len(lt), "n_g1": sum(x["g"] == 1 for x in sw), "keep_lt": int(len(lt) * RULE["keep_lt"]), "rows": rows}
 print(f"[RANK] 기준 {ASOF} · 스윙 {len(sw)} · 1그룹 {out['n_g1']} · 장투 {len(lt)} · 제외 {cnt}")
 if ARG: json.dump(out, open(f"/tmp/rank_{ARG}.json", "w"), ensure_ascii=False); sys.exit()

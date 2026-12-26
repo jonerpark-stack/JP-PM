@@ -1,6 +1,6 @@
 """DART 정기보고서에서 순위 계산에 쓰는 숫자만 뽑아 data/fin_base.json 으로 저장 (주 1회, .github/workflows/fin.yml)
 원자료: eddmpython/dartlab-data (CC BY 4.0, DART OpenAPI 재무제표 원문) · 단위 억 원
-저장: {종목: {"q": [분기 t = 연*4+분기-1 …], "op": [분기 영업이익 …], "av": 마지막 분기 접수일(점수에 쓰기 시작하는 날), "rno": 접수번호, "cfs": 연결이면 1, "ni","cfo","div","bb": 최근 1년}}
+저장: {종목: {"q": [분기 t = 연*4+분기-1 …], "op": [분기 영업이익 …], "av": 마지막 분기 접수일(점수에 쓰기 시작하는 날), "rno": 접수번호, "cfs": 연결이면 1, "ni","cfo","div","bb": 최근 1년, "np": [마지막 분기, 전년 같은 분기, 1이면 지배주주 몫·0이면 전체 순이익]}}
 사용: python scraper/fin_base.py <parquet 폴더>   폴더를 안 주면 데이터셋을 직접 받음"""
 import glob, json, os, re, sys, warnings
 import numpy as np, pandas as pd
@@ -49,18 +49,23 @@ def build(Z):
     W = L.pivot_table(index=["code", "y", "q"], columns="k", values="cum", aggfunc="first"); W["rc"] = pd.to_datetime(L.groupby(["code", "y", "q"]).rcept_no.max().astype(str).str[:8], errors="coerce"); W["rno"] = L.groupby(["code", "y", "q"]).rcept_no.max().astype(str); W["cfs"] = L.groupby(["code", "y", "q"]).cfs.max().fillna(0); W = W.reset_index()
     for k in KEY:
         if k not in W: W[k] = np.nan
+    q3 = L[L.k.isin(["nip", "ni"])].pivot_table(index=["code", "y", "q"], columns="k", values="thstrm_amount", aggfunc="first"); q3c = L[L.k.isin(["nip", "ni"])].pivot_table(index=["code", "y", "q"], columns="k", values="cum", aggfunc="first")
     W = W[W.ta.notna()].copy(); W["ni"] = W.nip.where(W.nip.notna(), W.ni); W["t"] = W.y * 4 + W.q - 1; S = W.set_index(["code", "y", "q"])
     at = lambda k, dy, q: S[k].reindex(pd.MultiIndex.from_arrays([W.code, W.y - dy, q])).values.astype(float)
     for k in ("ni", "cfo", "div", "bb"):
         z = k in ("div", "bb"); f = (lambda x: np.nan_to_num(np.abs(x))) if z else (lambda x: x)
         W[k + "_t"] = np.where(W.q == 4, f(W[k].values.astype(float)), f(at(k, 1, np.full(len(W), 4))) + f(W[k].values.astype(float)) - f(at(k, 1, W.q)))
+    def nq(k, dy):                                                                                 # 분기 순이익: 1~3분기는 3개월 값, 4분기는 연간 - 3분기 누적
+        ix = lambda q: pd.MultiIndex.from_arrays([W.code, W.y - dy, q]); g = lambda t, q: t[k].reindex(ix(q)).values.astype(float) if k in t else np.full(len(W), np.nan)
+        return np.where(W.q == 4, g(q3c, W.q) - g(q3c, W.q - 1), g(q3, W.q))
+    a, b, c0, d0 = nq("nip", 0), nq("nip", 1), nq("ni", 0), nq("ni", 1); own = np.isfinite(a) & np.isfinite(b); W["np0"], W["np1"], W["own"] = np.where(own, a, c0), np.where(own, b, d0), own.astype(int)
     W["op_q"] = np.where(W.q == 1, W.op, W.op - at("op", 0, W.q - 1))
     dl = pd.to_datetime(np.select([W.q == 1, W.q == 2, W.q == 3], [W.y.astype(str) + "-05-15", W.y.astype(str) + "-08-14", W.y.astype(str) + "-11-14"], (W.y + 1).astype(str) + "-03-31")); dl = pd.Series(dl, index=W.index)
     late = (W.rc - dl).dt.days; W["av"] = W.rc.where(~(late > 10), dl + pd.Timedelta(days=10)).fillna(dl + pd.Timedelta(days=10))    # 정정으로 접수일이 한참 뒤면 법정기한+10일
     W = W[(late > -60) | late.isna()].sort_values(["code", "t"]); r1 = lambda v: None if v is None or not np.isfinite(v) else round(v / 1e8, 1); R = {}
     for c, g in W.groupby("code"):
         g = g.tail(10); z = g.iloc[-1]
-        R[c] = {"q": [int(x) for x in g.t], "op": [r1(x) for x in g.op_q], "av": z.av.strftime("%Y%m%d"), "rno": z.rno, "cfs": int(z.cfs), **{k: r1(z[k + "_t"]) for k in ("ni", "cfo", "div", "bb")}}
+        R[c] = {"q": [int(x) for x in g.t], "op": [r1(x) for x in g.op_q], "av": z.av.strftime("%Y%m%d"), "rno": z.rno, "cfs": int(z.cfs), **{k: r1(z[k + "_t"]) for k in ("ni", "cfo", "div", "bb")}, "np": [r1(z.np0), r1(z.np1), int(z.own)]}
     return R
 
 if __name__ == "__main__":

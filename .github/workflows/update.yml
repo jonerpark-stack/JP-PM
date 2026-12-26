@@ -9,7 +9,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py"]
+    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py", "!scraper/fin_base.py"]
 
 permissions:
   contents: write
@@ -31,6 +31,9 @@ jobs:
         run: git clone --depth 1 -q https://github.com/jonerpark-stack/my-market /tmp/mm
       - name: 스크리닝 · 보유종목 계산
         run: python scraper/run.py /tmp/mm
+      - name: 스윙·장투 순위(2026-12-26 확정 규칙)
+        continue-on-error: true
+        run: python scraper/rank.py /tmp/mm
       - name: NH 잔고·체결 받아서 잠가 저장(로그에 개인정보 없음)
         continue-on-error: true
         env:

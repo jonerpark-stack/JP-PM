@@ -1,0 +1,35 @@
+name: DART 분기 실적 갱신
+
+# 매주 토요일 05:00(한국시간) · 순위 계산에 쓰는 과거 분기 영업이익·배당·자사주만 추려 data/fin_base.json 저장
+on:
+  schedule:
+    - cron: "0 20 * * 5"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fin
+  cancel-in-progress: false
+
+jobs:
+  fin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas pyarrow huggingface_hub
+      - run: python -u scraper/fin_base.py
+      - name: 저장
+        run: |
+          git config user.name "screening-bot"
+          git config user.email "screening-bot@users.noreply.github.com"
+          git add data/fin_base.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "data: DART 분기 실적 $(TZ=Asia/Seoul date '+%m/%d')"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q && exit 0; sleep 5; done
+          exit 1

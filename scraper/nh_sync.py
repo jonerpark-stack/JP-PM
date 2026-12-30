@@ -8,11 +8,37 @@ from datetime import datetime, timedelta, timezone
 BASE = "https://api.n2plug.com:8443"
 KEY, SEC, PW, ACC = (os.environ.get(k, "") for k in ("NH_APP_KEY", "NH_APP_SECRET", "NH_VIEW_PW", "NH_ACCOUNT"))
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "nh.json")
+STF = os.path.join(os.path.dirname(__file__), "..", "docs", "nh_st.json")   # 연동 상태(성공 여부·단계·HTTP 코드만, 개인정보 없음) → 화면 경고용
 KST = timezone(timedelta(hours=9))
 DAYS = 30          # 체결 조회 기간(달력일) · 평일만 하루씩 조회
 IT, SALT = 600_000, b"JP-PM:nh:v1"
 
 def log(*a): print("[NH]", *a, flush=True)
+
+def status(ok, step="", http=None, why=""):
+    """성공·실패를 남김 · 실패가 이어지면 처음 실패한 때(since)와 마지막 성공(last)을 유지"""
+    now = datetime.now(KST).strftime("%Y-%m-%dT%H:%M")
+    try: old = json.load(open(STF))
+    except Exception: old = {}
+    d = {"ts": now, "ok": bool(ok), "last": now if ok else old.get("last"), "since": None if ok else (old.get("since") or now), "step": step, "http": http, "why": why}
+    with open(STF, "w") as fo: json.dump(d, fo, ensure_ascii=False)
+
+def safe(t):
+    """오류 문구에서 키·긴 숫자·긴 영숫자(토큰·계좌)를 가림"""
+    t = str(t)
+    for k in (KEY, SEC, PW, ACC):
+        if k: t = t.replace(k, "***")
+    return re.sub(r"[A-Za-z0-9+/=_-]{20,}|\d{6,}", "***", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t))).strip()[:240]
+
+def errinfo(path, form=None):
+    """실패 원인 구분용: 응답 서버·형식·문구만(가림 처리)"""
+    url = BASE + path + ("?" + urllib.parse.urlencode(form) if form else "")
+    h = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json; charset=utf-8"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=b"" if form else b'{"Input_0": {}}', headers=h, method="POST"), timeout=25) as r:
+            return r.status, r.headers.get("Server"), r.headers.get("Content-Type"), "(성공 응답 본문은 안 찍음)"
+    except urllib.error.HTTPError as e: return e.code, e.headers.get("Server"), e.headers.get("Content-Type"), safe(e.read().decode("utf-8", "replace"))
+    except Exception as e: return None, None, None, type(e).__name__ + " " + safe(e)
 
 def call(path, body=None, tok=None, form=None, cts=None):
     time.sleep(0.25)                                   # 유량 제한 초당 5건
@@ -56,20 +82,24 @@ def main():
     st, j, _ = call("/oauth2/token", form={"appkey": KEY, "appsecretkey": SEC, "grant_type": "client_credentials", "scope": "oob"})
     tok = j.get("access_token")
     log(f"토큰 HTTP {st} · {'발급됨' if tok else '실패'}")
-    if not tok: return
+    if not tok:
+        time.sleep(1); a = errinfo("/oauth2/token", {"appkey": KEY, "appsecretkey": SEC, "grant_type": "client_credentials", "scope": "oob"}); log("진단 A 토큰 재요청(코드, 서버, 형식, 문구):", a)
+        time.sleep(1); log("진단 B 키 없이 다른 주소(정상이면 401류):", errinfo("/n2/acctinfo"))
+        m = str(a[3])
+        status(False, "token", st, "ip" if "IGW40302" in m or "않은 IP" in m else "auth" if "IGW40301" in m else "key" if "IGW40031" in m or "IGW40032" in m else ""); return
     st, j, _ = call("/n2/acctinfo", tok=tok)
     live = [a for a in (j.get("Output_0") or []) if a.get("acct_type") in ("01", "02")]
     want = re.sub(r"\D", "", ACC)
     hit = [a for a in live if want and re.sub(r"\D", "", str(a.get("acct_no"))).startswith(want[:11])]
     pick = hit or live
     log(f"계좌 목록 HTTP {st} · 실계좌 {len(live)}개 · NH_ACCOUNT와 일치 {'예' if hit else '아니오(첫 실계좌 사용)'}")
-    if not pick: return
+    if not pick: status(False, "acct", st); return
     act = pick[0]["acct_no"]
     st, b, _ = call("/krstock/inquiry/v1/balance", {"Input_0": {"act_no": act, "bnc_bse_cd": "1", "ltg_aot_dit_cd": "9", "aet_bse": "2", "qut_dit_cd": "UNT", "aly_qut_cd": "2"}}, tok)
     o0 = b.get("Output_0") or {}
     o0 = o0[0] if isinstance(o0, list) and o0 else o0
     if st != 200 or not isinstance(o0, dict) or "dca" not in o0:
-        log(f"잔고 HTTP {st} · 예수금 칸 없음 → 저장 안 함 · {b.get('rsp_msg', '')}"); return
+        log(f"잔고 HTTP {st} · 예수금 칸 없음 → 저장 안 함 · {b.get('rsp_msg', '')}"); status(False, "balance", st); return
     # 잔량수량(rsdl_qty) = 체결 기준 실제 보유 · 통합잔고(itg_bnc_qty)는 결제(D+2) 기준이라 오늘 산 건 0, 오늘 판 건 남아 있음 → 잔량 우선
     qty = lambda x: int(n(x.get("rsdl_qty")) if "rsdl_qty" in x else n(x.get("itg_bnc_qty")))
     hold = [[code(x.get("iem_cd")), (x.get("iem_nm") or "").strip(), qty(x), round(n(x.get("phs_pr")), 2), n(x.get("now_pr"))]
@@ -103,8 +133,8 @@ def main():
     ct = AESGCM(key).encrypt(iv, json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode(), None)
     with open(OUT, "w") as fo:
         json.dump({"v": 1, "kdf": "pbkdf2-sha256", "it": IT, "iv": base64.b64encode(iv).decode(), "ct": base64.b64encode(ct).decode()}, fo)
-    log("암호화 저장 완료(docs/nh.json)")
+    log("암호화 저장 완료(docs/nh.json)"); status(True)
 
 if __name__ == "__main__":
     try: main()
-    except Exception as e: log("오류", type(e).__name__); sys.exit(0)
+    except Exception as e: log("오류", type(e).__name__); status(False, "error", None, type(e).__name__); sys.exit(0)

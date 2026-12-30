@@ -12,7 +12,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py", "!scraper/fin_base.py", "!scraper/prelim.py"]
+    paths: ["scraper/**", "config.json", ".github/workflows/update.yml", "!scraper/probe_flow.py", "!scraper/fin_base.py", "!scraper/prelim.py", "!scraper/nh_sync.py"]
 
 permissions:
   contents: write
